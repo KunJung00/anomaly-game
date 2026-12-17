@@ -3,6 +3,8 @@ import type { AmbientEventDef } from './AmbientTypes';
 /**
  * The 28 ambient events (8 ghost, 12 normal NPC, 8 atmosphere). `isAnomaly` is always false.
  * Durations/cooldowns are in ms. Location events fire when a player is in one of `areas`.
+ * NPC areas are where the NPC is seen: NE-06/07/11 stay in the hall (the entrance has turnstiles), NE-09 in the waiting area,
+ * and NPCs never stand still on the platform (a motionless figure there would look like an anomaly).
  * Look-alike guards (`guard`) keep an event away from a similar anomaly that is currently active.
  */
 export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
@@ -98,14 +100,14 @@ export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
     guard: null, requires: null,
   },
   {
-    eventId: 'NE-06', name: 'Passing Commuter', eventType: 'normal_npc', areas: 'AB', stationWide: false,
+    eventId: 'NE-06', name: 'Passing Commuter', eventType: 'normal_npc', areas: 'B', stationWide: false,
     characterId: 'NPC-06', triggerType: 'random',
     durationMs: 15000, cooldownMs: 90000, spawnWeight: 4, maxPerRound: 3,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 0,
     guard: null, requires: null,
   },
   {
-    eventId: 'NE-07', name: 'Checking the Watch', eventType: 'normal_npc', areas: 'BG', stationWide: false,
+    eventId: 'NE-07', name: 'Checking the Watch', eventType: 'normal_npc', areas: 'B', stationWide: false,
     characterId: 'NPC-01', triggerType: 'random',
     durationMs: 12000, cooldownMs: 120000, spawnWeight: 3, maxPerRound: 2,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 0,
@@ -119,7 +121,7 @@ export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
     guard: null, requires: null,
   },
   {
-    eventId: 'NE-09', name: 'Phone Call', eventType: 'normal_npc', areas: 'AD', stationWide: false,
+    eventId: 'NE-09', name: 'Phone Call', eventType: 'normal_npc', areas: 'D', stationWide: false,
     characterId: 'NPC-01', triggerType: 'random',
     durationMs: 25000, cooldownMs: 180000, spawnWeight: 2, maxPerRound: 1,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 0,
@@ -133,7 +135,7 @@ export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
     guard: 'bench', requires: null,
   },
   {
-    eventId: 'NE-11', name: 'Lost Tourist', eventType: 'normal_npc', areas: 'BC', stationWide: false,
+    eventId: 'NE-11', name: 'Lost Tourist', eventType: 'normal_npc', areas: 'B', stationWide: false,
     characterId: 'NPC-05', triggerType: 'random',
     durationMs: 30000, cooldownMs: 200000, spawnWeight: 2, maxPerRound: 1,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 0,

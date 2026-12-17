@@ -1,5 +1,5 @@
 import { getLanguage, setLanguage, t } from '../i18n/I18n';
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { GameLoop } from '../core/GameLoop';
 import type { Time } from '../core/Time';
 import { CameraController } from '../engine/CameraController';
@@ -28,6 +28,7 @@ import type { KeyValueStorage, Settings } from '../ui/Settings';
 import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
 import { AmbientDirector } from '../ambient/AmbientDirector';
 import { AtmosphereManager } from '../ambient/AtmosphereManager';
+import { NpcManager } from '../ambient/NpcManager';
 import { AmbientCharacterModel, AmbientCharacterPool } from '../ambient/AmbientCharacterModel';
 import { NO_HINTS } from '../ambient/AmbientTypes';
 import type { AnomalyHints } from '../ambient/AmbientTypes';
@@ -202,19 +203,29 @@ export class Application {
       pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z }),
       areaCenter: (id) => AREAS.find((a) => a.id === id)?.center ?? null,
     });
+    const npcRoot = new Group();
+    npcRoot.name = 'ambient-npcs';
+    this.sceneManager.add(npcRoot);
+    const npcs = new NpcManager({
+      root: npcRoot,
+      pool: new AmbientCharacterPool(),
+      player: () => ({ x: player.position.x, z: player.position.z }),
+    });
     const ambient = new AmbientDirector({
       atmosphere,
+      npcs,
       settings: () => settings.value,
       prefersReducedMotion: () => (typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : null),
       audioRunning: () => audio.contextState === 'running',
       hidden: () => document.hidden,
       makeSeed: ambientSeed,
       hints: () => anomalyHints(game?.anomalies.active ?? []),
-      types: ['atmosphere'],
+      types: ['atmosphere', 'normal_npc'],
     });
     if (new URLSearchParams(window.location.search).get('test') === '1') {
       (window as unknown as Record<string, unknown>).__ambient = ambient;
       (window as unknown as Record<string, unknown>).__atmosphere = atmosphere;
+      (window as unknown as Record<string, unknown>).__npcs = npcs;
       (window as unknown as Record<string, unknown>).__ambientCharacters = { AmbientCharacterModel, AmbientCharacterPool };
     }
 

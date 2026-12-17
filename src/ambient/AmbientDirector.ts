@@ -15,6 +15,13 @@ export interface AmbientDirectorDeps {
     cancel(fadeMs?: number): void;
     readonly active: boolean;
   };
+  /** Normal NPC events (optional: omit to run atmosphere only). */
+  npcs?: {
+    start(event: AmbientEvent): boolean;
+    update(dtMs: number): void;
+    cancel(fadeMs?: number): void;
+    readonly active: boolean;
+  };
   settings(): AmbientSettings;
   prefersReducedMotion(): boolean | null;
   audioRunning(): boolean;
@@ -59,6 +66,7 @@ export class AmbientDirector {
 
   cancelAll(fadeMs = 0): void {
     this.deps.atmosphere.cancel(fadeMs);
+    this.deps.npcs?.cancel(fadeMs);
   }
 
   get profile(): ScareProfile {
@@ -69,12 +77,16 @@ export class AmbientDirector {
     const dtMs = dtSeconds * 1000;
     this.clockMs += dtMs;
     this.deps.atmosphere.update(dtMs);
+    this.deps.npcs?.update(dtMs);
     const s = this.deps.settings();
     if (s.ambientEvents === 'off') {
       if (this.deps.atmosphere.active) this.deps.atmosphere.cancel(150);
+      if (this.deps.npcs?.active) this.deps.npcs.cancel(400);
       return;
     }
     if (!ctx.exploring && this.deps.atmosphere.active) this.deps.atmosphere.cancel(150);
+    // Nobody walks around while the player is at the Exit Gate (the decision), and a round change clears the people.
+    if ((!ctx.exploring || ctx.areaId === 'H') && this.deps.npcs?.active) this.deps.npcs.cancel(500);
     this.tickAccumMs += dtMs;
     if (this.tickAccumMs < 1000) return;
     this.tickAccumMs -= 1000;
@@ -87,6 +99,7 @@ export class AmbientDirector {
     if (ctx.exploring && ctx.roundNumber !== this.lastRound) {
       this.lastRound = ctx.roundNumber;
       this.deps.atmosphere.cancel(0);
+      this.deps.npcs?.cancel(0);
       this.scheduler.startRound(ctx.roundNumber, this.clockMs);
     }
     const events = this.scheduler.tick(this.clockMs, {
@@ -95,7 +108,10 @@ export class AmbientDirector {
       hints: this.deps.hints(),
     });
     for (const e of events) {
-      if (this.deps.audioRunning() && !this.deps.hidden() && this.deps.atmosphere.start(e, this.profile)) this.shown++;
+      if (this.deps.hidden()) continue;
+      if (e.eventType === 'normal_npc') {
+        if (this.deps.npcs?.start(e)) this.shown++;
+      } else if (this.deps.audioRunning() && this.deps.atmosphere.start(e, this.profile)) this.shown++;
     }
   }
 }
