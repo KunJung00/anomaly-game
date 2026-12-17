@@ -29,6 +29,7 @@ import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
 import { AmbientDirector } from '../ambient/AmbientDirector';
 import { AtmosphereManager } from '../ambient/AtmosphereManager';
 import { NpcManager } from '../ambient/NpcManager';
+import { GhostManager } from '../ambient/GhostManager';
 import { AmbientCharacterModel, AmbientCharacterPool } from '../ambient/AmbientCharacterModel';
 import { NO_HINTS } from '../ambient/AmbientTypes';
 import type { AnomalyHints } from '../ambient/AmbientTypes';
@@ -182,8 +183,11 @@ export class Application {
       pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z, yaw: cameraController.yaw }),
       areaCenter: (id) => AREAS.find((a) => a.id === id)?.center ?? null,
     });
+    let ambientRef: AmbientDirector | null = null; // set below; a ghost and a jump scare keep their distance
     const scares = new ScareDirector({
       presenter: scarePresenter,
+      ghostNear: () => ambientRef?.ghostNear() ?? false,
+      onScareStart: () => ambientRef?.noteScare(),
       settings: () => settings.value,
       prefersReducedMotion: () => (typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : null),
       audioRunning: () => audio.contextState === 'running',
@@ -211,21 +215,32 @@ export class Application {
       pool: new AmbientCharacterPool(),
       player: () => ({ x: player.position.x, z: player.position.z }),
     });
+    const ghosts = new GhostManager({
+      root: npcRoot,
+      pool: new AmbientCharacterPool(),
+      player: () => ({ x: player.position.x, z: player.position.z }),
+      sound: (id, x, z, gain, ref) => {
+        atmosphere.playAt(id, x, z, gain, ref);
+      },
+    });
     const ambient = new AmbientDirector({
       atmosphere,
       npcs,
+      ghosts,
       settings: () => settings.value,
       prefersReducedMotion: () => (typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : null),
       audioRunning: () => audio.contextState === 'running',
       hidden: () => document.hidden,
       makeSeed: ambientSeed,
       hints: () => anomalyHints(game?.anomalies.active ?? []),
-      types: ['atmosphere', 'normal_npc'],
+      types: ['atmosphere', 'normal_npc', 'ghost'],
     });
+    ambientRef = ambient;
     if (new URLSearchParams(window.location.search).get('test') === '1') {
       (window as unknown as Record<string, unknown>).__ambient = ambient;
       (window as unknown as Record<string, unknown>).__atmosphere = atmosphere;
       (window as unknown as Record<string, unknown>).__npcs = npcs;
+      (window as unknown as Record<string, unknown>).__ghosts = ghosts;
       (window as unknown as Record<string, unknown>).__ambientCharacters = { AmbientCharacterModel, AmbientCharacterPool };
     }
 

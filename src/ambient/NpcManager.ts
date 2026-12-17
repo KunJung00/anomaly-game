@@ -22,7 +22,7 @@ export interface NpcDeps {
   player(): { x: number; z: number };
 }
 
-interface Active {
+export interface NpcActive {
   event: AmbientEvent;
   plan: NpcPlan;
   model: NpcModel;
@@ -43,9 +43,11 @@ const ANIMATE_RADIUS = 35;
  * Their motion comes from `sampleNpcPlan(plan, time since the event started)`, so it is the same on every client.
  */
 export class NpcManager {
-  private readonly deps: NpcDeps;
-  private readonly running: Active[] = [];
-  private readonly materials: MeshStandardMaterial[] = [];
+  protected readonly deps: NpcDeps;
+  protected readonly running: NpcActive[] = [];
+  /** The kind of event this manager plays. */
+  protected eventType: AmbientEvent['eventType'] = 'normal_npc';
+  protected readonly materials: MeshStandardMaterial[] = [];
   private readonly geometries: Array<BoxGeometry | CylinderGeometry> = [];
   /** How many events were started (tests and QA). */
   started = 0;
@@ -63,19 +65,31 @@ export class NpcManager {
   }
 
   /** Start an event. Returns false for events this manager does not handle. */
-  start(event: AmbientEvent): boolean {
-    if (event.eventType !== 'normal_npc') return false;
-    const plan = npcPlan(event.eventId, event.areaId, event.seed);
+  start(event: AmbientEvent, profile: 'full' | 'reduced' = 'full'): boolean {
+    if (event.eventType !== this.eventType) return false;
+    const plan = this.makePlan(event, profile);
     if (!plan) return false;
     const model = this.deps.pool.acquire(plan.characterId);
     model.object.visible = false;
     this.deps.root.add(model.object);
-    const entry: Active = { event, plan, model, elapsed: 0, appliedClip: null, appliedOpacity: -1, cancel: null, props: null, mop: null };
+    const entry: NpcActive = { event, plan, model, elapsed: 0, appliedClip: null, appliedOpacity: -1, cancel: null, props: null, mop: null };
     if (plan.cleaner) this.addCleanerProps(entry, plan.cleaner);
     this.running.push(entry);
     this.started++;
+    this.onStart(entry);
     return true;
   }
+
+  // ---- hooks for GhostManager ----
+
+  protected makePlan(event: AmbientEvent, _profile: 'full' | 'reduced'): NpcPlan | null {
+    return npcPlan(event.eventId, event.areaId, event.seed);
+  }
+
+  protected onStart(_a: NpcActive): void {}
+
+  /** Called after each pose update (a ghost vanishes when the player comes close). */
+  protected afterSample(_a: NpcActive, _x: number, _z: number, _player: { x: number; z: number }): void {}
 
   update(dtMs: number): void {
     const player = this.deps.player();
@@ -112,6 +126,7 @@ export class NpcManager {
         a.appliedOpacity = opacity;
       }
       if (Math.hypot(s.x - player.x, s.z - player.z) <= ANIMATE_RADIUS) a.model.update(dtMs / 1000);
+      this.afterSample(a, s.x, s.z, player);
       if (a.mop && a.plan.cleaner) this.placeMop(a, s.x, s.z, s.yaw, t);
     }
   }
@@ -130,7 +145,7 @@ export class NpcManager {
     this.geometries.forEach((g) => g.dispose());
   }
 
-  private finish(a: Active): void {
+  protected finish(a: NpcActive): void {
     const i = this.running.indexOf(a);
     if (i >= 0) this.running.splice(i, 1);
     this.deps.pool.release(a.model);
@@ -149,7 +164,7 @@ export class NpcManager {
     return m;
   }
 
-  private addCleanerProps(a: Active, c: NonNullable<NpcPlan['cleaner']>): void {
+  private addCleanerProps(a: NpcActive, c: NonNullable<NpcPlan['cleaner']>): void {
     const g = new Group();
     g.position.set(c.x, 0, c.z);
     g.rotation.y = c.yaw;
@@ -177,7 +192,7 @@ export class NpcManager {
   }
 
   /** The mop stays in front of the cleaner and sweeps from side to side with the Mop clip. */
-  private placeMop(a: Active, x: number, z: number, yaw: number, tMs: number): void {
+  private placeMop(a: NpcActive, x: number, z: number, yaw: number, tMs: number): void {
     const mop = a.mop as Group;
     const sway = Math.sin((tMs / 2000) * Math.PI * 2) * 0.3;
     const fx = Math.sin(yaw);

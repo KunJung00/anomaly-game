@@ -62,7 +62,7 @@ export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
     characterId: 'GHOST-01', triggerType: 'condition',
     durationMs: 6000, cooldownMs: 500000, spawnWeight: 1, maxPerRound: 1,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 60000,
-    guard: null, requires: null,
+    guard: 'platformFigure', requires: null,
   },
   {
     eventId: 'NE-01', name: 'Waiting at the Info Board', eventType: 'normal_npc', areas: 'B', stationWide: false,

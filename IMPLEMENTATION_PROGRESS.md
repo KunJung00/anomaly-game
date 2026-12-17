@@ -296,4 +296,4 @@ Pipeline: candidates (enabled, round window, multiplayer flag, activatable) -> w
 
 ## Ambient events (ghosts, NPCs, atmosphere)
 
-Phase 0 (scheduler, database, arbiter), Phase 1 (atmosphere events AE-01..08 in singleplayer, Ambient Events setting) Phase 2 (12 ambient character models, loader, pool) and Phase 3 (the 12 NPC events, singleplayer) are done. See `AMBIENT_EVENTS.md`. Phases 4-6 (ghost events, multiplayer, polish) are not started.
+Phase 0 (scheduler, database, arbiter), Phase 1 (atmosphere events AE-01..08 in singleplayer, Ambient Events setting) Phase 2 (12 ambient character models, loader, pool) Phase 3 (the 12 NPC events) and Phase 4 (the 8 ghost events, singleplayer) are done. See `AMBIENT_EVENTS.md`. Phases 5-6 (multiplayer, polish) are not started.

@@ -25,6 +25,10 @@ export interface DirectorDeps {
   audioRunning(): boolean;
   hidden(): boolean;
   makeSeed(): number;
+  /** A ghost is on screen or just left: hold the scare back (optional). */
+  ghostNear?(): boolean;
+  /** A scare started (optional): lets the ambient system keep its distance. */
+  onScareStart?(): void;
 }
 
 export interface SingleContext {
@@ -207,6 +211,7 @@ export class ScareDirector {
     if (areaId === null || areaId === 'H') return false;
     if (!this.deps.audioRunning() || this.deps.hidden()) return false;
     if (tier >= 2 && this.sinceDecisionKeyMs < C.decisionQuietMs) return false;
+    if (this.deps.ghostNear?.()) return false;
     return true;
   }
 
@@ -215,6 +220,7 @@ export class ScareDirector {
     this.shown += 1;
     this.presentedThisRound += 1;
     this.lastPresentedAt = this.clockMs;
+    this.deps.onScareStart?.();
   }
 
   private profile(): ScareProfile {

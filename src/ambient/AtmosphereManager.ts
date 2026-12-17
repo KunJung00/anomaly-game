@@ -94,7 +94,17 @@ export class AtmosphereManager {
 
   // ---- sound ----
 
+  /** Play one ambient sound at a place in the station (used by ghosts). Returns a function that stops it. */
+  playAt(soundId: string, x: number, z: number, gain: number, refDistance: number, seed = 0): () => void {
+    return this.playBuffer(soundId, gain, { x, z }, refDistance, 0, seed);
+  }
+
   private playSound(a: Active): (fadeMs: number) => void {
+    const s = a.plan.sound;
+    return this.playBuffer(s.soundId, s.gain, this.position(a), s.refDistance, a.event.startInMs, a.event.seed) as (fadeMs: number) => void;
+  }
+
+  private playBuffer(soundId: string, gainValue: number, pos: { x: number; z: number } | null, refDistance: number, startInMs: number, seed: number): (fadeMs?: number) => void {
     const bus = this.deps.audio.effectsBus();
     if (!bus) return () => undefined;
     const { context, input } = bus;
@@ -102,28 +112,26 @@ export class AtmosphereManager {
       this.buffers.clear();
       this.bufferContext = context;
     }
-    const s = a.plan.sound;
-    let buffer = this.buffers.get(s.soundId);
+    let buffer = this.buffers.get(soundId);
     if (!buffer) {
-      const samples = renderAmbientSamples(s.soundId, context.sampleRate);
+      const samples = renderAmbientSamples(soundId, context.sampleRate);
       buffer = context.createBuffer(1, samples.length, context.sampleRate);
       buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
-      this.buffers.set(s.soundId, buffer);
+      this.buffers.set(soundId, buffer);
     }
     const source = context.createBufferSource();
     source.buffer = buffer;
     // a small pitch change from the event seed, so repeats do not sound identical
-    source.playbackRate.value = 0.95 + ((a.event.seed % 1000) / 1000) * 0.1;
+    source.playbackRate.value = 0.95 + ((seed % 1000) / 1000) * 0.1;
     const gain = context.createGain();
-    gain.gain.value = s.gain;
+    gain.gain.value = gainValue;
     source.connect(gain);
     const nodes: AudioNode[] = [gain];
-    const pos = this.position(a);
     if (pos) {
       const panner = context.createPanner();
       panner.panningModel = 'equalpower';
       panner.distanceModel = 'inverse';
-      panner.refDistance = s.refDistance;
+      panner.refDistance = refDistance;
       panner.rolloffFactor = 1.2;
       panner.maxDistance = 80;
       panner.positionX.value = pos.x;
@@ -135,8 +143,8 @@ export class AtmosphereManager {
     } else {
       gain.connect(input);
     }
-    source.start(context.currentTime + a.event.startInMs / 1000);
-    return (fadeMs: number) => {
+    source.start(context.currentTime + startInMs / 1000);
+    return (fadeMs = 100) => {
       const now = context.currentTime;
       gain.gain.cancelScheduledValues(now);
       gain.gain.setValueAtTime(gain.gain.value, now);

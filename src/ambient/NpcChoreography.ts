@@ -38,6 +38,9 @@ export interface NpcPlan {
   totalMs: number;
   /** Fade in at the start and out at the end (ms). */
   fadeMs: number;
+  /** Different fades for the start and the end (ms); `fadeMs` when not set. */
+  fadeInMs?: number;
+  fadeOutMs?: number;
   /** Cleaner props (NE-04). */
   cleaner: { x: number; z: number; yaw: number; mopFrom: Pt; mopTo: Pt } | null;
 }
@@ -91,7 +94,7 @@ const BOARD_MAP = { stand: { x: -4.9, z: 3.3 }, yaw: -Math.PI / 2 };
 /** The way from the entrance door to the information board goes north of the pillar next to it. */
 const TO_BOARD: readonly Pt[] = [{ x: -1.5, z: 1 }, { x: -4.9, z: 1 }];
 
-const WALK = 1.4;
+export const WALK = 1.4;
 
 // ---- building plans ----
 
@@ -99,7 +102,7 @@ type Step =
   | { type: 'walk'; to: Pt; speed: number; clip: string; approach: boolean; yaw?: number }
   | { type: 'act'; clip: string; weight: number; yaw?: number; loop: boolean; maxMs: number };
 
-class Builder {
+export class Builder {
   steps: Step[] = [];
   readonly start: Pt;
   constructor(start: Pt) {
@@ -120,12 +123,12 @@ class Builder {
   }
 }
 
-const unit = (seed: number, k: number): number => drawAt(seed, 0, 9, k);
-const pick = <T>(list: readonly T[], seed: number, k: number): T => list[Math.floor(unit(seed, k) * list.length) % list.length] as T;
+export const unit = (seed: number, k: number): number => drawAt(seed, 0, 9, k);
+export const pick = <T>(list: readonly T[], seed: number, k: number): T => list[Math.floor(unit(seed, k) * list.length) % list.length] as T;
 const headingOf = (a: Pt, b: Pt): number => Math.atan2(b.x - a.x, b.z - a.z);
 const dist = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.z - a.z);
 
-function finish(eventId: string, characterId: string, b: Builder, durationMs: number, cleaner: NpcPlan['cleaner'] = null): NpcPlan {
+export function finish(eventId: string, characterId: string, b: Builder, durationMs: number, cleaner: NpcPlan['cleaner'] = null): NpcPlan {
   const FADE = 500;
   let walkMs = 0;
   let at = b.start;
@@ -271,8 +274,8 @@ export function sampleNpcPlan(plan: NpcPlan, tMs: number): NpcSample {
   d = Math.atan2(Math.sin(d), Math.cos(d));
   const turn = Math.min((tt - s.t0) / TURN_MS, 1);
   const yaw = prevYaw + d * (turn * turn * (3 - 2 * turn));
-  const fadeIn = Math.min(t / plan.fadeMs, 1);
-  const fadeOut = Math.min(Math.max((plan.totalMs - t) / plan.fadeMs, 0), 1);
+  const fadeIn = Math.min(t / (plan.fadeInMs ?? plan.fadeMs), 1);
+  const fadeOut = Math.min(Math.max((plan.totalMs - t) / (plan.fadeOutMs ?? plan.fadeMs), 0), 1);
   return {
     x,
     z,

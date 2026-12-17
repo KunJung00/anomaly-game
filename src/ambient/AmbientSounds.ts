@@ -21,6 +21,7 @@ export const AMBIENT_SOUNDS: readonly AmbientSoundDef[] = [
   { id: 'AMB06', name: 'Tunnel wind', duration: 8 },
   { id: 'AMB07', name: 'Door creak and rattle', duration: 2.5 },
   { id: 'AMB08', name: 'Train departure', duration: 9 },
+  { id: 'AMB09', name: 'Presence', duration: 2.2 },
 ];
 
 const TWO_PI = Math.PI * 2;
@@ -151,6 +152,13 @@ export function renderAmbientSamples(id: string, sampleRate: number): Float32Arr
           if (tr > 0 && tr < 0.08) rattle += noise() * Math.exp(-tr * 55) * 0.7;
         }
         v = creak + rattle;
+        break;
+      }
+      case 'AMB09': {
+        // a soft, low swell: two close tones beating slowly and a little dark air; no sharp start, no sudden end
+        const env = smooth(t, 0, 0.9) * (1 - smooth(t, 1.2, 2.2));
+        lp += 0.02 * (noise() - lp);
+        v = (Math.sin(TWO_PI * 46 * t) + Math.sin(TWO_PI * 49.5 * t) + lp * 6) * env;
         break;
       }
       case 'AMB08': {

@@ -140,7 +140,7 @@ describe('EventScheduler', () => {
 
   it('keeps look-alike events away from active anomalies', () => {
     const hints = { mirrorActive: true, platformFigureActive: true, electricalAreas: ['B', 'C'], benchMissing: true };
-    const banned = new Set(['GE-06', 'GE-07', 'GE-04', 'AE-04', 'NE-03', 'NE-10']);
+    const banned = new Set(['GE-06', 'GE-07', 'GE-04', 'GE-08', 'AE-04', 'NE-03', 'NE-10']);
     for (let seed = 1; seed <= 60; seed++) {
       for (const f of playSession(seed, 'high', 300, 3, hints)) {
         expect(banned.has(f.event.eventId)).toBe(false);
