@@ -11,6 +11,12 @@ import {
 
 const ok = (m: unknown) => parseClientMessage(m).ok;
 
+describe('leave message', () => {
+  it('is accepted without fields', () => {
+    expect(parseClientMessage({ v: 1, type: 'leave' })).toEqual({ ok: true, message: { v: 1, type: 'leave' } });
+  });
+});
+
 describe('parseClientMessage', () => {
   it('accepts every valid message type (object or JSON string)', () => {
     const valid = [

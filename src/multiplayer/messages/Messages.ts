@@ -22,6 +22,7 @@ export type ClientMessage =
   | { v: 1; type: 'decide'; roundId: number; choice: Choice }
   | { v: 1; type: 'continue'; roundId: number }
   | { v: 1; type: 'anomalyFailed'; roundId: number }
+  | { v: 1; type: 'leave' }
   | { v: 1; type: 'ping'; t: number };
 
 export type ClientMessageType = ClientMessage['type'];
@@ -146,6 +147,8 @@ export function parseClientMessage(raw: unknown): ParseResult {
     case 'anomalyFailed':
       if (!isId(m.roundId)) return fail('bad roundId');
       return { ok: true, message: { v: 1, type: 'anomalyFailed', roundId: m.roundId } };
+    case 'leave':
+      return { ok: true, message: { v: 1, type: 'leave' } };
     case 'ping':
       if (!isFiniteNumber(m.t)) return fail('bad t');
       return { ok: true, message: { v: 1, type: 'ping', t: m.t } };

@@ -238,8 +238,7 @@ export class Application {
     this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud };
     if (game) {
       this.setMode('menu');
-      // After a page reload, go back into the room the player was in.
-      if (rooms?.resume()) menu?.show('multiplayer');
+      // A room kept from before a reload is only offered in the menu ("Rejoin"); the game never joins by itself.
     } else {
       this.setMode('playing');
     }

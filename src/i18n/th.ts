@@ -45,6 +45,12 @@ export const th: Record<TranslationKey, string> = {
   'mp.enter': 'เข้าสู่เกม',
   'mp.over': 'เกมจบแล้ว',
   'mp.leave': 'ออกจากห้อง',
+  'mp.leaveNote': 'การออกจากห้องจะคืนที่นั่งให้ผู้เล่นคนอื่น ส่วนปุ่มเมนูหลักจะยังอยู่ในห้อง',
+  'mp.backStay': 'เมนูหลัก (ยังอยู่ในห้อง)',
+  'mp.inRoom': 'คุณอยู่ในห้อง {code}',
+  'mp.rejoin': 'กลับเข้าห้อง {code}',
+  'mp.rejoinNote': 'ก่อนปิดหน้าเว็บ คุณอยู่ในห้อง {code} ตอนนี้คุณไม่ได้อยู่ในห้องนั้นแล้ว',
+  'mp.forget': 'ไม่กลับเข้าห้องนี้',
 
   'credits.title': 'เครดิต',
   'credits.line1': 'Anomaly Game — ต้นแบบ',
@@ -52,6 +58,7 @@ export const th: Record<TranslationKey, string> = {
   'pause.title': 'หยุดชั่วคราว',
   'pause.resume': 'เล่นต่อ',
   'pause.quit': 'กลับสู่เมนูหลัก',
+  'pause.quitRoom': 'ออกจากห้องและกลับสู่เมนูหลัก',
 
   'settings.title': 'การตั้งค่า',
   'settings.language': 'ภาษา',

@@ -78,6 +78,7 @@ Client -> server:
 | `move` | seq, x, y, z, yaw | finite numbers, inside map bounds, speed <= limit, rate <= 20 per second |
 | `decide` | roundId, choice: 'anomaly' \| 'normal' | phase is exploring, once per player, position in area H |
 | `continue` | roundId | phase is feedback |
+| `leave` | | sender is a player; frees the seat at once in the lobby, keeps it as disconnected in a running game; the server closes the socket |
 | `ping` | t | |
 
 Server -> client:

@@ -261,6 +261,39 @@ describe('a full game through the server', () => {
   });
 });
 
+describe('leaving on purpose', () => {
+  it('frees the seat at once in the lobby and hands the host to the next player', () => {
+    const s = newServer();
+    const a = connect(s, 'Ann');
+    const b = connect(s, 'Bo');
+    a.say({ type: 'leave' }, 10);
+    expect(a.sock.closed?.reason).toBe('left');
+    const lobby = b.sock.last('lobby');
+    expect(lobby?.players.map((p) => p.name)).toEqual(['Bo']);
+    expect(lobby?.players[0]?.host).toBe(true);
+    // The old token is gone: it cannot come back, and the seat can be taken by a new player.
+    const again = new FakeSocket();
+    s.onConnect(again, 20);
+    s.onMessage(again, JSON.stringify({ v: 1, type: 'hello', sessionToken: a.token }), 20);
+    expect(again.closed?.reason).toBe('unauthorized');
+    const c = connect(s, 'Cy', 30);
+    expect(c.sock.last('lobby')?.players).toHaveLength(2);
+  });
+
+  it('in a running game the seat stays as disconnected and the round can still resolve', () => {
+    const s = newServer();
+    const cs = [connect(s, 'Ann'), connect(s, 'Bo'), connect(s, 'Cy')];
+    startGame(s, cs);
+    let now = 0;
+    for (const p of cs) now = Math.max(now, walk(p, TO_GATE, 0, 0).now);
+    cs[0]?.say({ type: 'decide', roundId: 1, choice: 'anomaly' }, now + 10);
+    cs[1]?.say({ type: 'decide', roundId: 1, choice: 'anomaly' }, now + 20);
+    cs[2]?.say({ type: 'leave' }, now + 30);
+    expect(cs[0]?.sock.last('lobby')?.players.find((p) => p.id === cs[2]?.id)?.connected).toBe(false);
+    expect(cs[0]?.sock.last('feedback')).toMatchObject({ roundId: 1, correct: true });
+  });
+});
+
 describe('disconnect and reconnect', () => {
   it('a reconnecting player gets the current round and decision progress', () => {
     const s = newServer();

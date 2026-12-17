@@ -368,6 +368,16 @@ export class RoomServer {
         else if (r.value) this.broadcast(r.value);
         return;
       }
+      case 'leave': {
+        // On purpose: the seat is freed at once in the lobby (no 60 s ghost); in a running game it stays as disconnected.
+        this.room.leave(id, now);
+        this.game?.setConnected(id, false, now);
+        this.sockets.delete(socket);
+        socket.conn.close(1000, 'left');
+        this.afterGameChange(now);
+        this.broadcastLobby();
+        return;
+      }
       case 'hello':
         return;
     }

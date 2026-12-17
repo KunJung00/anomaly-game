@@ -289,6 +289,31 @@ describe('RoomClient', () => {
     expect(makeRoomClient(env, () => OK('ZZZZ'), store).resume()).toBe(false);
   });
 
+  it('a stored session is only offered, never joined by itself; it can be forgotten', async () => {
+    const env = new Env();
+    const store = new Map<string, string>();
+    await makeRoomClient(env, () => OK('ABCD'), store).createRoom('Ann');
+    const reloaded = makeRoomClient(env, () => OK('ZZZZ'), store);
+    expect(reloaded.state.stage).toBe('none');
+    expect(reloaded.storedRoomCode()).toBe('ABCD');
+    reloaded.forgetStoredSession();
+    expect(reloaded.storedRoomCode()).toBeNull();
+    expect(store.size).toBe(0);
+    expect(reloaded.resume()).toBe(false);
+  });
+
+  it('leave() tells the server before closing and forgets the session', async () => {
+    const env = new Env();
+    const store = new Map<string, string>();
+    const rc = makeRoomClient(env, () => OK('ABCD'), store);
+    await rc.createRoom('Ann');
+    env.last.open();
+    rc.leave();
+    expect(env.last.sent.map((m) => JSON.parse(m).type)).toContain('leave');
+    expect(rc.state.stage).toBe('none');
+    expect(store.size).toBe(0);
+  });
+
   it('ignores a corrupt stored session', () => {
     const env = new Env();
     const store = new Map([['anomaly-game.room-session', '{bad']]);

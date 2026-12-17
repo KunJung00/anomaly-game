@@ -123,14 +123,33 @@ export class RoomClient {
     return this.net?.send(message) ?? false;
   }
 
-  leave(): void {
-    this.net?.close();
-    this.net = null;
+  /** The room code of a session kept from before a reload (the player is not connected to it), or null. */
+  storedRoomCode(): string | null {
+    if (this._state.stage !== 'none') return null;
+    return this.readSession()?.roomCode ?? null;
+  }
+
+  /** Forget a stored session without connecting (the seat expires on the server after its grace time). */
+  forgetStoredSession(): void {
+    if (this._state.stage !== 'none') return;
+    this.removeSession();
+    this.onChange(this._state);
+  }
+
+  private removeSession(): void {
     try {
       this.deps.store?.removeItem(SESSION_KEY);
     } catch {
       /* storage blocked */
     }
+  }
+
+  /** Leave on purpose: tell the server (it frees the seat at once), close, forget the session. */
+  leave(): void {
+    this.net?.send({ type: 'leave' });
+    this.net?.close();
+    this.net = null;
+    this.removeSession();
     this._state = emptyState();
     this.onChange(this._state);
   }

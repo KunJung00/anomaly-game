@@ -46,6 +46,12 @@ export const en = {
   'mp.enter': 'Enter Game',
   'mp.over': 'The game is over.',
   'mp.leave': 'Leave Room',
+  'mp.leaveNote': 'Leaving gives your seat to someone else. Main Menu keeps you in the room.',
+  'mp.backStay': 'Main Menu (stay in room)',
+  'mp.inRoom': 'You are in room {code}',
+  'mp.rejoin': 'Rejoin room {code}',
+  'mp.rejoinNote': 'You were in room {code} before the page closed. You are not in it now.',
+  'mp.forget': 'Do not rejoin',
 
   // Credits and pause
   'credits.title': 'Credits',
@@ -54,6 +60,7 @@ export const en = {
   'pause.title': 'Paused',
   'pause.resume': 'Resume',
   'pause.quit': 'Quit to Main Menu',
+  'pause.quitRoom': 'Leave Room and Quit to Main Menu',
 
   // Settings
   'settings.title': 'Settings',

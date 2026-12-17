@@ -44,7 +44,7 @@ export class MenuSystem {
     this.rooms = rooms;
     if (rooms) {
       rooms.onChange = () => {
-        if (this.current === 'multiplayer') this.show('multiplayer');
+        if (this.current === 'multiplayer' || this.current === 'main') this.show(this.current);
       };
     }
     parent.appendChild(this.layer);
@@ -115,8 +115,9 @@ export class MenuSystem {
   private buildMain(panel: HTMLElement): void {
     const logo = el('div', 'menu-logo');
     logo.append(el('div', 'logo-main', 'ANOMALY'), el('div', 'logo-sub', t('menu.logoSub')));
+    panel.append(logo);
+    this.roomStatus(panel);
     panel.append(
-      logo,
       this.button(t('menu.play'), () => this.show('play')),
       this.button(t('menu.multiplayer'), () => this.show('multiplayer')),
       this.button(t('menu.settings'), () => {
@@ -126,6 +127,33 @@ export class MenuSystem {
       this.button(t('menu.credits'), () => this.show('credits')),
     );
     panel.appendChild(el('div', 'menu-note', t('menu.logoNote')));
+  }
+
+  /**
+   * Where the player stands with a room, on the main and Multiplayer screens. The game never joins
+   * a room by itself: a room kept from before a reload is only offered ("Rejoin"), and a room the
+   * player is in can always be left from here.
+   */
+  private roomStatus(panel: HTMLElement): void {
+    const rooms = this.rooms;
+    if (!rooms) return;
+    const st = rooms.state;
+    if (st.stage === 'inRoom') {
+      panel.appendChild(el('div', 'menu-status online', t('mp.inRoom', { code: st.roomCode ?? '' })));
+      panel.appendChild(this.button(t('mp.leave'), () => rooms.leave(), 'secondary'));
+      return;
+    }
+    const stored = rooms.storedRoomCode();
+    if (stored) {
+      panel.appendChild(el('div', 'menu-note', t('mp.rejoinNote', { code: stored })));
+      panel.appendChild(
+        this.button(t('mp.rejoin', { code: stored }), () => {
+          rooms.resume();
+          this.show('multiplayer');
+        }, 'primary'),
+      );
+      panel.appendChild(this.button(t('mp.forget'), () => rooms.forgetStoredSession(), 'secondary'));
+    }
   }
 
   private buildPlay(panel: HTMLElement): void {
@@ -170,6 +198,7 @@ export class MenuSystem {
     }
     const busy = st.stage === 'joining';
     if (st.error) panel.appendChild(el('div', 'menu-status offline', st.error));
+    this.roomStatus(panel);
     panel.appendChild(el('div', 'menu-label', t('mp.yourName')));
     const name = el('input', 'menu-input');
     name.type = 'text';
@@ -236,7 +265,8 @@ export class MenuSystem {
       panel.appendChild(el('div', 'menu-note', t('mp.over')));
     }
     panel.appendChild(this.button(t('mp.leave'), () => rooms.leave(), 'secondary'));
-    this.back(panel, 'main');
+    panel.appendChild(el('div', 'menu-note', t('mp.leaveNote')));
+    panel.appendChild(this.button(t('mp.backStay'), () => this.show('main'), 'secondary'));
   }
 
   private buildCredits(panel: HTMLElement): void {
@@ -256,7 +286,7 @@ export class MenuSystem {
         this.settingsReturn = 'pause';
         this.show('settings');
       }),
-      this.button(t('pause.quit'), () => this.actions.quitToMenu(), 'secondary'),
+      this.button(this.rooms?.state.stage === 'inRoom' ? t('pause.quitRoom') : t('pause.quit'), () => this.actions.quitToMenu(), 'secondary'),
     );
   }
 
