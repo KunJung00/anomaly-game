@@ -6,6 +6,9 @@ import { Room } from './Room';
 import type { RoomResult } from './Room';
 import type { ClientMessage, ErrorCode, ServerMessage } from './messages/Messages';
 import { parseClientMessage } from './messages/Messages';
+import { SCARE_CONFIG } from '../jumpscare/ScareConfig';
+import { ScareScheduler } from '../jumpscare/ScareScheduler';
+import { mix } from '../jumpscare/ScareRandom';
 
 /** One socket, as seen by the room server. The Durable Object wraps a real WebSocket in this. */
 export interface Connection {
@@ -90,6 +93,8 @@ export class RoomServer {
   private readonly room: Room;
   private readonly deps: RoomServerDeps;
   private game: MultiplayerGame | null = null;
+  /** Jump scare scheduling for the running game (server authoritative; lives and dies with the room, like all game state). */
+  private scares: ScareScheduler | null = null;
   private readonly sockets = new Set<Socket>();
   private readonly poses = new Map<string, PlayerPose>();
   private finishedSentAt: number | null = null;
@@ -180,7 +185,47 @@ export class RoomServer {
     if (this.game) {
       const event = this.game.tick(now);
       if (event) this.afterGameChange(now);
+      this.tickScares(now);
     }
+  }
+
+  /** Ask the scare scheduler (once per tick) and tell everyone what it decided. */
+  private tickScares(now: number): void {
+    const game = this.game;
+    const scares = this.scares;
+    if (!game || !scares || game.isFinished) return;
+    const decided = new Set(game.decided);
+    const players = this.room
+      .snapshot()
+      .filter((p) => p.connected)
+      .map((p) => {
+        const pose = this.poses.get(p.id);
+        return {
+          id: p.id,
+          areaId: pose ? (areaAt(pose.x, pose.z)?.id ?? null) : null,
+          x: pose?.x ?? 0,
+          z: pose?.z ?? 0,
+          decided: decided.has(p.id),
+          recentDecisionInput: false,
+        };
+      });
+    const event = scares.tick({ exploring: game.state.phase === 'exploring', roundNumber: game.roundId, players }, now);
+    if (!event) return;
+    this.broadcast({
+      v: 1,
+      type: 'scare',
+      roundId: event.roundId,
+      scareId: event.scareId,
+      kind: event.kind,
+      tier: event.tier,
+      variant: event.variant,
+      seed: event.seed,
+      roll: event.roll,
+      scope: event.scope,
+      areaId: event.areaId,
+      targetId: event.targetId,
+      delayMs: event.delayMs,
+    });
   }
 
   /** The room has been empty long enough to delete. */
@@ -317,7 +362,11 @@ export class RoomServer {
         }
         const ids = this.room.snapshot().map((p) => p.id);
         // The seed is chosen by the server for each game.
-        this.game = new MultiplayerGame({ ...(this.deps.rules ?? DEFAULT_RULES), seed: this.deps.makeSeed() }, ids, now);
+        const gameSeed = this.deps.makeSeed();
+        this.game = new MultiplayerGame({ ...(this.deps.rules ?? DEFAULT_RULES), seed: gameSeed }, ids, now);
+        // The scare stream has its own seed: it never reads or advances the anomaly random numbers.
+        // The server schedules at the High rate; each client then shows the share that matches its own level.
+        this.scares = new ScareScheduler({ seed: mix(gameSeed, 0x5ca2e5ca), level: 'high', maxTier: 3, leadMs: SCARE_CONFIG.mpLeadMs });
         this.resetPoses(now);
         this.broadcastLobby();
         this.broadcast(this.game.roundStart());

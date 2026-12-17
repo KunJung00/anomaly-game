@@ -196,3 +196,38 @@ body {
 .player-row.me { border-color: #7fae8c; }
 .ready-yes { color: #7fd49a; }
 .ready-no { color: #9aa59c; }
+
+/* ---- Jump scare overlay (below the HUD, never blocks input) ---- */
+.scare-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.scare-dim,
+.scare-vignette,
+.scare-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+.scare-dim {
+  background: #000;
+}
+.scare-vignette {
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.92) 100%);
+}
+.scare-flash {
+  background: #cfd6cc;
+}
+.game-hud {
+  z-index: 2;
+}
+.intro-warning {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border-left: 3px solid #b99a4a;
+  background: rgba(185, 154, 74, 0.1);
+  font-size: 13px;
+  color: #d8c68d;
+}

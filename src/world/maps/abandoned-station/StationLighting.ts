@@ -143,6 +143,9 @@ interface RuntimeArea {
   lights: PointLight[];
   baseIntensity: number[];
   fixtureMaterial: MeshStandardMaterial;
+  /** Multiplier set from outside (jump scares); 1 = untouched. */
+  scale: number;
+  appliedScale: number;
 }
 
 /** Occasional dropouts: the product of three slow sines rarely peaks. */
@@ -199,6 +202,8 @@ export class StationLighting {
         lights,
         baseIntensity: lights.map((light) => light.intensity),
         fixtureMaterial,
+        scale: 1,
+        appliedScale: 1,
       });
     }
   }
@@ -207,10 +212,28 @@ export class StationLighting {
     return this.areas.reduce((sum, a) => sum + a.lights.length, 0);
   }
 
+  /** Multiply the lights of one area (1 = normal). Used by jump scares; the effect is local to this client. */
+  setAreaScale(areaId: string, scale: number): void {
+    const area = this.areas.find((a) => a.def.areaId === areaId);
+    if (area) area.scale = Math.min(Math.max(scale, 0), 1);
+  }
+
+  /** Back to normal in every area. */
+  resetAreaScales(): void {
+    for (const a of this.areas) a.scale = 1;
+  }
+
   update(elapsed: number): void {
     for (const area of this.areas) {
       const { flicker, pulse } = area.def;
       if (!flicker && !pulse) {
+        if (area.scale !== area.appliedScale) {
+          area.lights.forEach((light, i) => {
+            light.intensity = (area.baseIntensity[i] ?? 0) * area.scale;
+          });
+          area.fixtureMaterial.emissiveIntensity = 1.6 * area.scale;
+          area.appliedScale = area.scale;
+        }
         continue;
       }
       let factor = 1;
@@ -219,6 +242,8 @@ export class StationLighting {
       } else if (pulse) {
         factor = pulse.min + (1 - pulse.min) * (0.5 + 0.5 * Math.sin(elapsed * pulse.speed));
       }
+      factor *= area.scale;
+      area.appliedScale = area.scale;
       area.lights.forEach((light, i) => {
         light.intensity = (area.baseIntensity[i] ?? 0) * factor;
       });

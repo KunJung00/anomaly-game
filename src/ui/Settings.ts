@@ -1,6 +1,8 @@
 import { DEFAULT_CHARACTER_ID, sanitizeCharacterId } from '../player/CharacterCatalog';
 import { DEFAULT_LANGUAGE, sanitizeLanguage } from '../i18n/I18n';
 import type { Language } from '../i18n/I18n';
+import { REDUCE_FLASHING_MODES, SCARE_LEVELS, SCARE_MAX_INTENSITIES } from '../jumpscare/ScareTypes';
+import type { ReduceFlashing, ScareLevel, ScareMaxIntensity } from '../jumpscare/ScareTypes';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
@@ -18,6 +20,14 @@ export interface Settings {
   character: string;
   /** Interface language. */
   language: Language;
+  /** How often jump scares happen. */
+  jumpScares: ScareLevel;
+  /** The strongest scare tier that is shown. */
+  scareMaxIntensity: ScareMaxIntensity;
+  /** Reduce flashing and rapid brightness changes (auto follows the browser's reduced-motion setting). */
+  reduceFlashing: ReduceFlashing;
+  /** Loudness of scare sounds (on top of the master and effects volume). */
+  scareVolume: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -29,12 +39,17 @@ export const DEFAULT_SETTINGS: Settings = {
   renderScale: 1,
   character: DEFAULT_CHARACTER_ID,
   language: DEFAULT_LANGUAGE,
+  jumpScares: 'normal',
+  scareMaxIntensity: 'full',
+  reduceFlashing: 'auto',
+  scareVolume: 0.7,
 };
 
 export const SETTING_LIMITS = {
   volume: { min: 0, max: 1 },
   mouseSensitivity: { min: 0.25, max: 3 },
   renderScale: { min: 0.5, max: 1 },
+  scareVolume: { min: 0.2, max: 1 },
 } as const;
 
 /** Pixel-ratio cap per quality level (the only thing quality changes at the moment). */
@@ -60,6 +75,10 @@ export function sanitizeSettings(raw: unknown): Settings {
     renderScale: clamp(r.renderScale, SETTING_LIMITS.renderScale.min, SETTING_LIMITS.renderScale.max, DEFAULT_SETTINGS.renderScale),
     character: sanitizeCharacterId(r.character),
     language: sanitizeLanguage(r.language),
+    jumpScares: SCARE_LEVELS.includes(r.jumpScares as ScareLevel) ? (r.jumpScares as ScareLevel) : DEFAULT_SETTINGS.jumpScares,
+    scareMaxIntensity: SCARE_MAX_INTENSITIES.includes(r.scareMaxIntensity as ScareMaxIntensity) ? (r.scareMaxIntensity as ScareMaxIntensity) : DEFAULT_SETTINGS.scareMaxIntensity,
+    reduceFlashing: REDUCE_FLASHING_MODES.includes(r.reduceFlashing as ReduceFlashing) ? (r.reduceFlashing as ReduceFlashing) : DEFAULT_SETTINGS.reduceFlashing,
+    scareVolume: clamp(r.scareVolume, SETTING_LIMITS.scareVolume.min, SETTING_LIMITS.scareVolume.max, DEFAULT_SETTINGS.scareVolume),
   };
 }
 

@@ -10,6 +10,29 @@ interface ActiveCue {
   stop: (() => void) | null;
 }
 
+/** A "held breath" dip of the ambient and effect sounds (see AudioSystem.duck). */
+export interface DuckOptions {
+  /** Lowest level reached (0.25 - 1; 1 = no dip). */
+  factor: number;
+  attackMs: number;
+  holdMs: number;
+  releaseMs: number;
+}
+
+interface DuckEnvelope {
+  start: number;
+  factor: number;
+  attack: number;
+  hold: number;
+  release: number;
+  /** Set when cancelled: the level at that moment, the time, and the release length. */
+  cancel: { at: number; from: number; release: number } | null;
+}
+
+/** The hardest dip allowed and the longest dip allowed (seconds). */
+const MIN_DUCK_FACTOR = 0.25;
+const MAX_DUCK_SECONDS = 4;
+
 /**
  * AudioSystem — Web Audio playback of the procedural sound library.
  *
@@ -26,6 +49,14 @@ export class AudioSystem implements SoundEffects {
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly active = new Map<string, ActiveCue>();
   private volume: number;
+  /** Unity-gain node between the effects bus and the master: only ducks change it. */
+  private duckNode: GainNode | null = null;
+  private readonly ducks = new Map<number, DuckEnvelope>();
+  private nextDuckId = 1;
+  private appliedDuck = 1;
+  /** Scare sounds go through their own bus straight to the master, so a duck never lowers them. */
+  private scareIn: GainNode | null = null;
+  private scareLevel = 0.35;
 
   constructor(masterVolume = 0.6) {
     this.volume = masterVolume;
@@ -47,6 +78,8 @@ export class AudioSystem implements SoundEffects {
 
   /** Suspend or resume all sound (pause menu). */
   setPaused(paused: boolean): void {
+    // A dip must never survive a pause, a menu or a round change.
+    if (paused) this.clearDucks();
     if (!this.ctx) return;
     if (paused) void this.ctx.suspend();
     else void this.ctx.resume();
@@ -62,7 +95,10 @@ export class AudioSystem implements SoundEffects {
       this.master.connect(this.ctx.destination);
       this.sfx = this.ctx.createGain();
       this.sfx.gain.value = this.sfxVolume;
-      this.sfx.connect(this.master);
+      this.duckNode = this.ctx.createGain();
+      this.duckNode.gain.value = 1;
+      this.sfx.connect(this.duckNode);
+      this.duckNode.connect(this.master);
       for (const def of SOUND_LIBRARY) {
         const samples = renderSamples(def.id, this.ctx.sampleRate);
         const buffer = this.ctx.createBuffer(1, samples.length, this.ctx.sampleRate);
@@ -116,6 +152,7 @@ export class AudioSystem implements SoundEffects {
 
   /** Advance repeating cues. `dt` in seconds. */
   update(dt: number): void {
+    if (this.ducks.size > 0 || this.appliedDuck !== 1) this.applyDucks();
     for (const entry of this.active.values()) {
       if (entry.cue.mode !== 'repeat') continue;
       entry.timer -= dt;
@@ -126,7 +163,114 @@ export class AudioSystem implements SoundEffects {
     }
   }
 
+  /**
+   * Dip the ambient and effect sounds for a moment ("held breath"). Returns a handle, or -1 when sound is
+   * not running. Several dips may overlap: the deepest one wins, and each ends on its own, so the level
+   * is always computed from the dips that are still active (nothing stores an "original" volume).
+   */
+  duck(options: DuckOptions): number {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.duckNode) return -1;
+    const attack = Math.max(options.attackMs, 1) / 1000;
+    const release = Math.max(options.releaseMs, 1) / 1000;
+    const hold = Math.min(Math.max(options.holdMs, 0) / 1000, Math.max(MAX_DUCK_SECONDS - attack - release, 0));
+    const id = this.nextDuckId++;
+    this.ducks.set(id, { start: ctx.currentTime, factor: Math.min(Math.max(options.factor, MIN_DUCK_FACTOR), 1), attack, hold, release, cancel: null });
+    this.applyDucks();
+    // Failsafe for a hidden tab (no animation frames): re-evaluate shortly after the dip should have ended.
+    setTimeout(() => this.applyDucks(), (attack + hold + release) * 1000 + 400);
+    return id;
+  }
+
+  /** End one dip softly (it returns to normal over `releaseMs`). */
+  cancelDuck(handle: number, releaseMs = 200): void {
+    const env = this.ducks.get(handle);
+    const ctx = this.ctx;
+    if (!env || !ctx) return;
+    const now = ctx.currentTime;
+    env.cancel = { at: now, from: this.envelopeLevel(env, now) ?? 1, release: Math.max(releaseMs, 1) / 1000 };
+    this.applyDucks();
+    setTimeout(() => this.applyDucks(), releaseMs + 400);
+  }
+
+  /** Hard reset to normal volume (pause, menu, round change, leaving the game). */
+  clearDucks(): void {
+    this.ducks.clear();
+    this.applyDucks();
+  }
+
+  /** Current level of the dip node (1 = no dip). */
+  get duckLevel(): number {
+    return this.appliedDuck;
+  }
+
+  /** Input of the scare bus (limiter, then master), or null when sound is not running. */
+  scareBus(): { context: AudioContext; input: AudioNode } | null {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.master) return null;
+    if (!this.scareIn) {
+      const gain = ctx.createGain();
+      gain.gain.value = this.scareLevel;
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.1;
+      gain.connect(limiter);
+      limiter.connect(this.master);
+      this.scareIn = gain;
+    }
+    return { context: ctx, input: this.scareIn };
+  }
+
+  /** Loudness of the scare bus (the caller passes effects volume x scare volume). */
+  setScareLevel(level: number): void {
+    this.scareLevel = Math.min(Math.max(level, 0), 1);
+    if (this.scareIn) this.scareIn.gain.value = this.scareLevel;
+  }
+
+  private envelopeLevel(env: DuckEnvelope, now: number): number | null {
+    if (env.cancel) {
+      const k = (now - env.cancel.at) / env.cancel.release;
+      return k >= 1 ? null : env.cancel.from + (1 - env.cancel.from) * Math.max(k, 0);
+    }
+    const t = now - env.start;
+    if (t < 0) return 1;
+    if (t < env.attack) return 1 + (env.factor - 1) * (t / env.attack);
+    if (t < env.attack + env.hold) return env.factor;
+    const r = (t - env.attack - env.hold) / env.release;
+    return r >= 1 ? null : env.factor + (1 - env.factor) * r;
+  }
+
+  private applyDucks(): void {
+    const ctx = this.ctx;
+    const node = this.duckNode;
+    if (!ctx || !node) {
+      this.ducks.clear();
+      this.appliedDuck = 1;
+      return;
+    }
+    const now = ctx.currentTime;
+    let level = 1;
+    for (const [id, env] of [...this.ducks]) {
+      const l = this.envelopeLevel(env, now);
+      if (l === null) this.ducks.delete(id);
+      else level = Math.min(level, l);
+    }
+    if (this.ducks.size === 0) {
+      if (this.appliedDuck === 1) return;
+      node.gain.cancelScheduledValues(now);
+      node.gain.value = 1;
+      this.appliedDuck = 1;
+      return;
+    }
+    node.gain.setTargetAtTime(level, now, 0.02);
+    this.appliedDuck = level;
+  }
+
   dispose(): void {
+    this.clearDucks();
     for (const key of [...this.active.keys()]) this.stopCue(key);
     void this.ctx?.close();
     this.ctx = null;

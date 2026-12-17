@@ -15,6 +15,8 @@ export interface MenuActions {
   /** Join the running multiplayer game (called from a click so the mouse can be captured). */
   enterMultiplayer(): void;
   quitToMenu(): void;
+  /** Play a sample scare (sound and overlay only) so the player can try the settings. */
+  previewScare?(): void;
 }
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] {
@@ -201,6 +203,7 @@ export class MenuSystem {
     const last = this.introPage === INTRO_PAGES.length - 1;
     this.title(panel, t(page.title));
     for (const line of page.lines) panel.appendChild(el('p', 'intro-line', t(line)));
+    if (this.introPage === 0) panel.appendChild(el('p', 'intro-warning', t('intro.warning')));
     panel.appendChild(el('div', 'menu-note intro-page', t('intro.page', { current: this.introPage + 1, total: INTRO_PAGES.length })));
     if (last) {
       panel.appendChild(this.button(t(this.introReplay ? 'intro.close' : 'intro.start'), () => this.finishIntro(), 'primary'));
@@ -382,6 +385,14 @@ export class MenuSystem {
     panel.appendChild(langRow);
     panel.appendChild(el('div', 'menu-note', t('settings.qualityNote')));
 
+    this.select(panel, t('settings.scares'), s.jumpScares, ['off', 'low', 'normal', 'high'], (v) => t(`settings.scares.${v}` as const), (v) => this.settings.update({ jumpScares: v }));
+    this.select(panel, t('settings.scareMax'), s.scareMaxIntensity, ['subtle', 'standard', 'full'], (v) => t(`settings.scareMax.${v}` as const), (v) => this.settings.update({ scareMaxIntensity: v }));
+    this.select(panel, t('settings.reduceFlashing'), s.reduceFlashing, ['auto', 'on', 'off'], (v) => t(`settings.reduceFlashing.${v}` as const), (v) => this.settings.update({ reduceFlashing: v }));
+    const sv = SETTING_LIMITS.scareVolume;
+    this.slider(panel, t('settings.scareVolume'), s.scareVolume, sv.min, sv.max, 0.05, (v) => this.settings.update({ scareVolume: v }), pct);
+    if (this.actions.previewScare) panel.appendChild(this.button(t('settings.scarePreview'), () => this.actions.previewScare?.(), 'secondary'));
+    panel.appendChild(el('div', 'menu-note', t('settings.scareNote')));
+
     panel.appendChild(
       this.button(t('settings.reset'), () => {
         this.settings.reset();
@@ -389,6 +400,21 @@ export class MenuSystem {
       }, 'secondary'),
     );
     this.back(panel, this.settingsReturn);
+  }
+
+  private select<T extends string>(panel: HTMLElement, label: string, value: T, values: readonly T[], text: (v: T) => string, onChange: (v: T) => void): void {
+    const row = el('label', 'menu-row');
+    row.appendChild(el('span', '', label));
+    const select = el('select', 'menu-select');
+    for (const v of values) {
+      const o = el('option', '', text(v));
+      o.value = v;
+      o.selected = v === value;
+      select.appendChild(o);
+    }
+    select.addEventListener('change', () => onChange(select.value as T));
+    row.appendChild(select);
+    panel.appendChild(row);
   }
 
   private slider(

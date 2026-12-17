@@ -5,6 +5,7 @@
 
 import type { SoundCue } from '../../audio/SoundTypes';
 import type { PropStatePatch } from '../../world/props/PropState';
+import type { ScareScope, ScareTier } from '../../jumpscare/ScareTypes';
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_MESSAGE_BYTES = 2048;
@@ -66,10 +67,34 @@ export interface RoundStartMessage {
   world: WorldChange[];
 }
 
+/**
+ * A jump scare decided by the server (see src/jumpscare). It is presentation only: it carries no
+ * anomaly data and nothing in the game state depends on whether a client shows it. Each client
+ * decides locally, from its own settings and situation, whether and how to show it.
+ */
+export interface ScareMessage {
+  v: 1;
+  type: 'scare';
+  roundId: number;
+  scareId: number;
+  kind: string;
+  tier: ScareTier;
+  variant: number;
+  seed: number;
+  /** 0-999, shared by all clients: each client shows the scare when this is below its own level's share. */
+  roll: number;
+  scope: ScareScope;
+  areaId: string | null;
+  targetId: string | null;
+  /** Milliseconds from receiving the message until the scare starts. */
+  delayMs: number;
+}
+
 export type ServerMessage =
   | { v: 1; type: 'welcome'; playerId: string; roomCode: string; mapId: string; phase: string; players: LobbyPlayer[]; totalRounds: number; startingLives: number }
   | { v: 1; type: 'lobby'; players: LobbyPlayer[] }
   | RoundStartMessage
+  | ScareMessage
   | { v: 1; type: 'players'; positions: Array<{ id: string; x: number; y: number; z: number; yaw: number }> }
   | { v: 1; type: 'decisionProgress'; roundId: number; decided: string[] }
   | { v: 1; type: 'feedback'; roundId: number; correct: boolean; anomalyId: string | null; anomalyName: string | null; lives: number; progress: number; correctVotes: number; voters: number }

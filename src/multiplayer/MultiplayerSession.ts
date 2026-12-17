@@ -2,7 +2,7 @@ import type { AppliedChange } from '../anomalies/AnomalyManager';
 import type { HudView } from '../ui/GameHud';
 import { t } from '../i18n/I18n';
 import type { Feedback, PublicState } from '../gameplay/RoundManager';
-import type { ClientPayload, LobbyPlayer, ServerMessage } from './messages/Messages';
+import type { ClientPayload, LobbyPlayer, ScareMessage, ServerMessage } from './messages/Messages';
 
 /** What the session needs from the anomaly system (the real AnomalyManager fits). */
 export interface AnomalyApplier {
@@ -29,6 +29,8 @@ export interface SessionHooks {
   myId(): string | null;
   totalRounds(): number;
   startingLives(): number;
+  /** A jump scare message arrived (presentation only; optional). */
+  onScare?(message: ScareMessage): void;
 }
 
 export interface SessionInput {
@@ -87,6 +89,11 @@ export class MultiplayerSession {
     return this.roundId;
   }
 
+  /** This player already sent a decision in the current round. */
+  get hasDecided(): boolean {
+    return this.choiceSent;
+  }
+
   get finishedResult(): 'won' | 'lost' | 'abandoned' | null {
     return this.result;
   }
@@ -132,6 +139,9 @@ export class MultiplayerSession {
         break;
       case 'correct':
         this.hooks.teleportTo(m.x, m.y, m.z);
+        break;
+      case 'scare':
+        this.hooks.onScare?.(m);
         break;
       default:
         break;

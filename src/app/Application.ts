@@ -25,7 +25,11 @@ import { GameHud } from '../ui/GameHud';
 import { MenuSystem } from '../ui/MenuSystem';
 import { QUALITY_PIXEL_RATIO, SettingsStore } from '../ui/Settings';
 import type { KeyValueStorage, Settings } from '../ui/Settings';
-import { areaAt } from '../world/maps/abandoned-station/StationLayout';
+import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
+import { ScareDirector } from '../jumpscare/ScareDirector';
+import { ScareOverlay } from '../jumpscare/ScareOverlay';
+import { ScarePresenter } from '../jumpscare/ScarePresenter';
+import { ScareSilhouette } from '../jumpscare/ScareSilhouette';
 
 /** Initial camera FOV from the project specification (section 11). */
 const CAMERA_FOV = 65;
@@ -46,6 +50,9 @@ interface Session {
   rooms: RoomClient | null;
   remote: RemotePlayers;
   mpHud: GameHud | null;
+  scares: ScareDirector;
+  scareOverlay: ScareOverlay;
+  scareSilhouette: ScareSilhouette;
 }
 
 type Mode = 'menu' | 'playing' | 'paused';
@@ -140,6 +147,7 @@ export class Application {
     const applySettings = (s: Settings): void => {
       audio.setMasterVolume(s.masterVolume);
       audio.setSfxVolume(s.sfxVolume);
+      audio.setScareLevel(s.sfxVolume * s.scareVolume);
       cameraController.sensitivityScale = s.mouseSensitivity;
       this.renderer.setResolution(QUALITY_PIXEL_RATIO[s.graphicsQuality], s.renderScale);
       player.model.setCharacter(s.character);
@@ -153,6 +161,31 @@ export class Application {
     };
     applySettings(settings.value);
     settings.onChange(applySettings);
+
+    // Jump scares: presentation only. They never touch props, anomalies, rounds, the player or the camera.
+    const scareOverlay = new ScareOverlay(this.root);
+    const scareSilhouette = new ScareSilhouette();
+    this.sceneManager.add(scareSilhouette.root);
+    const scarePresenter = new ScarePresenter({
+      overlay: scareOverlay,
+      silhouette: scareSilhouette,
+      lighting: environment instanceof AbandonedStation ? environment.lighting : null,
+      audio,
+      pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z, yaw: cameraController.yaw }),
+      areaCenter: (id) => AREAS.find((a) => a.id === id)?.center ?? null,
+    });
+    const scares = new ScareDirector({
+      presenter: scarePresenter,
+      settings: () => settings.value,
+      prefersReducedMotion: () => (typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : null),
+      audioRunning: () => audio.contextState === 'running',
+      hidden: () => document.hidden,
+      makeSeed: scareSeed,
+    });
+    if (new URLSearchParams(window.location.search).get('test') === '1') {
+      (window as unknown as Record<string, unknown>).__scares = scares;
+      (window as unknown as Record<string, unknown>).__scarePresenter = scarePresenter;
+    }
 
     let menu: MenuSystem | null = null;
     let rooms: RoomClient | null = null;
@@ -169,6 +202,7 @@ export class Application {
       menu = new MenuSystem(this.root, settings, {
         startGame: () => {
           controller.restart();
+          scares.resetSession();
           begin();
         },
         resumeGame: begin,
@@ -180,6 +214,10 @@ export class Application {
         quitToMenu: () => {
           if (this.inMulti) this.leaveMultiplayer();
           else this.setMode('menu');
+        },
+        previewScare: () => {
+          audio.unlock();
+          scares.preview();
         },
       }, rooms, safeStorage());
       input.onPointerLockLost = () => {
@@ -216,6 +254,7 @@ export class Application {
               myId: () => roomClient.state.playerId,
               totalRounds: () => roomClient.state.totalRounds,
               startingLives: () => roomClient.state.startingLives,
+              onScare: (m) => void scares.onServerScare(m, this.scareContext(roomClient.state.playerId, player.position.x, player.position.z)),
             },
             controller.anomalies,
             remote,
@@ -235,7 +274,7 @@ export class Application {
         if (state.stage === 'none') this.endMultiplayer();
       };
     }
-    this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud };
+    this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud, scares, scareOverlay, scareSilhouette };
     if (game) {
       this.setMode('menu');
       // A room kept from before a reload is only offered in the menu ("Rejoin"); the game never joins by itself.
@@ -250,7 +289,7 @@ export class Application {
     document.body.dataset.mode = mode;
     const session = this.session;
     if (!session) return;
-    const { menu, game, input, audio, mpHud } = session;
+    const { menu, game, input, audio, mpHud, scares } = session;
     game?.setHudVisible(mode === 'playing' && !this.inMulti);
     mpHud?.setVisible(mode === 'playing' && this.inMulti);
     if (mode === 'playing') {
@@ -258,6 +297,7 @@ export class Application {
     } else {
       input.unlockPointer();
       audio.setPaused(true);
+      scares.cancelAll(0);
       menu?.show(mode === 'menu' ? 'main' : 'pause');
     }
   }
@@ -278,10 +318,22 @@ export class Application {
     this.inMulti = false;
     if (session) {
       session.remote.setPlayers([]);
+      session.scares.resetSession();
       session.game?.anomalies.reset();
       session.game?.restart();
     }
     if (wasInside) this.setMode('menu');
+  }
+
+  /** What the scare director needs to know about the multiplayer game right now. */
+  private scareContext(myId: string | null, x: number, z: number): { exploring: boolean; roundId: number; myId: string | null; areaId: string | null; decided: boolean } {
+    return {
+      exploring: this.multi?.currentPhase === 'exploring',
+      roundId: this.multi?.currentRoundId ?? 0,
+      myId,
+      areaId: areaAt(x, z)?.id ?? null,
+      decided: this.multi?.hasDecided ?? false,
+    };
   }
 
   get isRunning(): boolean {
@@ -295,7 +347,10 @@ export class Application {
   dispose(): void {
     this.loop.stop();
     if (this.session) {
-      const { player, environment, input, physics, hint, debug, game, audio, menu, remote, mpHud } = this.session;
+      const { player, environment, input, physics, hint, debug, game, audio, menu, remote, mpHud, scares, scareOverlay, scareSilhouette } = this.session;
+      scares.cancelAll(0);
+      scareOverlay.dispose();
+      scareSilhouette.dispose();
       menu?.dispose();
       mpHud?.dispose();
       remote.dispose();
@@ -318,7 +373,7 @@ export class Application {
     if (!session) {
       return;
     }
-    const { physics, player, cameraController, input, hint, debug, environment, game, audio, remote, mpHud } = session;
+    const { physics, player, cameraController, input, hint, debug, environment, game, audio, remote, mpHud, scares } = session;
 
     environment.update?.(time.elapsed);
 
@@ -365,6 +420,19 @@ export class Application {
 
     audio.setListener(player.renderPosition.x, player.renderPosition.y + 1.6, player.renderPosition.z, cameraController.yaw);
     audio.update(time.delta);
+    if (input.wasPressed('decideAnomaly') || input.wasPressed('decideNormal') || input.wasPressed('confirm')) scares.noteDecisionKey();
+    if (this.inMulti && this.multi) {
+      scares.updateMulti(time.delta, this.scareContext(session.rooms?.state.playerId ?? null, player.position.x, player.position.z));
+    } else if (game) {
+      const state = game.rounds.publicState;
+      scares.updateSingle(time.delta, {
+        exploring: state.phase === 'exploring',
+        roundNumber: state.roundNumber,
+        areaId: areaAt(player.position.x, player.position.z)?.id ?? null,
+        x: player.position.x,
+        z: player.position.z,
+      });
+    }
     if (this.inMulti && this.multi) {
       this.multi.update(time.delta, {
         decideAnomaly: input.wasPressed('decideAnomaly'),
@@ -379,6 +447,15 @@ export class Application {
     hint.style.opacity = input.pointerLocked ? '0' : '1';
     input.endFrame();
   }
+}
+
+/** Seed of the scare stream: random for every game (so scares are not repeatable), or ?scareSeed= for QA. */
+function scareSeed(): number {
+  const fixed = Number(new URLSearchParams(window.location.search).get('scareSeed'));
+  if (Number.isFinite(fixed) && fixed > 0) return Math.floor(fixed) >>> 0;
+  const a = new Uint32Array(1);
+  crypto.getRandomValues(a);
+  return a[0] || 1;
 }
 
 function safeStorage(): KeyValueStorage | null {
