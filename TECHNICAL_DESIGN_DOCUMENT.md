@@ -1,6 +1,6 @@
 # TECHNICAL DESIGN DOCUMENT — ANOMALY GAME
 
-Status: end of Phase 5 (single player). Stack: Vite, TypeScript (strict), Three.js, Rapier (WASM), Vitest. Cloudflare Workers / Durable Objects / D1 are approved for Phase 6 but not used yet.
+Status: end of Phase 6 (single player and multiplayer rooms, local tests only). Stack: Vite, TypeScript (strict), Three.js, Rapier (WASM), Vitest, Cloudflare Workers with Durable Objects (in use for rooms; D1 not used).
 
 ## Loop and physics
 `GameLoop` (rAF) -> `Application.update`: environment update, camera look, `PhysicsWorld.step` (fixed 1/60, max 5 substeps) running the player's fixed update, render interpolation, camera collision (ray cast), game controller, HUD.
@@ -27,4 +27,4 @@ Status: end of Phase 5 (single player). Stack: Vite, TypeScript (strict), Three.
 `createRng(seed)` (mulberry32). The round manager and the spawner use separate streams derived from `GameRules.seed`. Intended for the future server-authoritative design: clients must not choose anomalies.
 
 ## Not built
-Multiplayer protocol and server, recorded audio, music, networked state, lobby logic, deployment configuration.
+Recorded audio (all sounds are synthesised), music, a real-network multiplayer test, and the live Cloudflare deployment (P6-08, run by the owner).

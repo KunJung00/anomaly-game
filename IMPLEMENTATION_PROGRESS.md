@@ -4,7 +4,7 @@ Legend: DONE = implemented and validated as stated; PARTIAL = placeholder or inc
 
 ## Phase 0 — Audit and Planning
 - PROJECT_AUDIT.md — DONE.
-- Other design documents (GDD, TDD, level design, anomaly DB, asset register, multiplayer spec, test report) — TODO.
+- Other design documents (GDD, TDD, level design, anomaly DB, asset register, multiplayer spec, test report) — DONE; GDD and TDD status lines refreshed to the current phase.
 
 ## Phase 1 — Web Foundation
 
@@ -95,7 +95,7 @@ Legend: DONE = implemented and validated as stated; PARTIAL = placeholder or inc
 
 ## Phase 1 status
 
-All seven Phase 1 items (A01, P1-01 to P1-07) are implemented and validated as described above. Open items before calling Phase 1 fully closed: automated tests (no runner installed; awaiting approval for Vitest), real-GPU and Firefox/Edge checks, and the 4.9 MB bundle (embedded Rapier WASM).
+All seven Phase 1 items (A01, P1-01 to P1-07) are implemented and validated as described above. Open items before calling Phase 1 fully closed: real-GPU and Firefox/Edge checks, and the 4.9 MB bundle (embedded Rapier WASM). Automated tests are now done (Vitest, approved; `npm test` 190 tests pass).
 
 **Next phase:** Phase 2 — Map Greybox (areas A–H, connectivity, spawn, exit, collision), which first needs LEVEL_DESIGN_MAP_001.md with the exact floor plan and coordinates.
 
@@ -165,8 +165,8 @@ Vitest added as a dev dependency; run with `npm test`. Committed tests (`tests/u
 |---|---|---|
 | P4-01 | Anomaly data layer: types, 24 definitions AN001-AN024, difficulty formula, static validator, `ANOMALY_DATABASE.md` | DONE (data only) |
 | P4-02 | Normal-state management and behaviours (apply / restore / verify) | DONE for the 14 enabled anomalies (not yet wired into gameplay) |
-| P4-03 | Spawner pipeline (select, validate, conflicts, rounds) | TODO |
-| P4-04 | Missing targets/systems for the 10 disabled anomalies | TODO |
+| P4-03 | Spawner pipeline (select, validate, conflicts, rounds) | DONE (see P4-03 details) |
+| P4-04 | Missing targets/systems for the 10 disabled anomalies | DONE (all 24 enabled, see P4-04 and audio) |
 
 **P4-01 files created:** `src/anomalies/AnomalyTypes.ts`, `Difficulty.ts`, `AnomalyDatabase.ts`, `AnomalyValidator.ts`, `tests/unit/anomalies.test.ts`, `ANOMALY_DATABASE.md`.
 **Files modified:** `PropTypes.ts` (counter, toilet stalls, pipes and rail track became targetable; counter got the `audio` tag), `StationProps.ts` (Emergency exit sign at Exit Gate now has an up arrow, needed as the baseline for AN024).
@@ -269,3 +269,14 @@ Pipeline: candidates (enabled, round window, multiplayer flag, activatable) -> w
 - **Changed:** `WorldChange` is `{kind:'change', targetId, patch (complete), cue}`; `roundStart.world` always has exactly one change; `MultiplayerGame.roundStart()` builds it from data (decoy from its own RNG stream, cached per round and revision); `MultiplayerSession` applies changes without knowing whether one is a decoy. Singleplayer is unchanged (`activate`).
 - **Validation executed:** `npx tsc --noEmit` 0; `tsc -p server/tsconfig.json` 0; `npm run build` 0; `wrangler deploy --dry-run` bundles without Three.js; `npm test` 18 files / 189 tests passed (new `worldChanges.test.ts`). Real scene in headless Chrome (`?test=1`, temporary scripts outside the project): all 24 server changes applied and verified, 21 left the target changed and 3 (sound-only) did not, 24 decoys applied and left nothing changed, `reset()` ok.
 - **Limits (see spec section 8):** a modified client still has the whole map, so it can diff a patch against the normal state, and it sees the `cue` of sound anomalies. Not run over a real network with two browsers after this change; the reconnect bug found in P6-07 is untouched.
+
+## Fix — reconnect/reload during a round (done)
+- **Cause (found by reading the server):** after a page reload the client numbers its `move` messages from 0 again, but `RoomServer.handleMove` ignores any `seq <= pose.seq` (the old, higher number) without a reply. The reloaded player stood still for the server, was never "in the gate", and every decision was refused or never counted, so the round could not resolve. This explains both P6-07 symptoms (player stuck at about (13.6, -7), no `correct` messages, no feedback). It was not specific to anomaly rounds; it depends on how many moves were sent before the reload.
+- **Fix:** `RoomServer.resumePose` runs on every hello while a game exists: sets `pose.seq = -1`, `pose.at = now` and sends `correct` with the last accepted position, so the client resumes where it was.
+- **Validation executed:** new unit test (reloaded client restarts at seq 0, resumes at the corrected position, decides at the gate, round resolves); `npm test` 18 files / 190 tests passed; tsc and server tsc 0. Real Worker (`wrangler dev --local`, Node WebSocket script, temporary): walked half way, closed the socket, reconnected with seq from 0: got welcome, roundStart, decisionProgress, correct at (10, -4), walked on and the decision at the gate was accepted.
+- **Not verified:** the same flow with real browsers and a real GPU; a player who reloads while standing on the feedback screen (the existing unit test covers the server messages only).
+
+## P6-07 status (scripted part done, browser part open)
+- Scripted room checks passed (create/join/start, drop with seat kept, reconnect within 60 s with the same player id, host handover after 60 s, empty room removed by 4 min). Details in TEST_REPORT.md.
+- Open: reload in an anomaly round in a real browser (the cause of the failed runs is fixed, see "Fix — reconnect/reload" above, but it was only checked with unit tests and a real Worker, not with browsers), 3-4 browser full rounds, Thai multiplayer screens in a browser.
+- Still not started: P6-08 Cloudflare deployment (the user runs `wrangler login` and `wrangler deploy` on their own account).

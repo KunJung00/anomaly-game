@@ -1,9 +1,9 @@
 # GAME DESIGN DOCUMENT — ANOMALY GAME
 
-Status: reflects what is built at the end of Phase 5 (single player). Items marked *planned* are not built.
+Status: reflects what is built at the end of Phase 6 (single player and 2-4 player shared rounds, not yet deployed). Items marked *planned* are not built.
 
 ## Concept
-Browser-based 3D low-poly horror observation game. The player explores a normal environment, notices anomalies and decides whether something is wrong. Third-person camera. Singleplayer built; 2-4 player shared observation *planned*.
+Browser-based 3D low-poly horror observation game. The player explores a normal environment, notices anomalies and decides whether something is wrong. Third-person camera. Singleplayer built; 2-4 player shared observation built in Phase 6 (see MULTIPLAYER_SPECIFICATION.md), deployment pending.
 
 ## Core loop
 Explore -> Observe -> Detect -> Decide -> Feedback -> Progress.

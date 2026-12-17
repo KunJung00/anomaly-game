@@ -74,7 +74,7 @@ Passed:
 - Reload in an anomaly round: the reloaded browser got the same active anomaly list as the other browser (AN009).
 
 NOT resolved (not claimed as working):
-- Reload during an ANOMALY round, then walking to the gate and deciding: in 2 of 3 attempts the round did not resolve within the test window. Attempt 1: both walked to the gate and pressed the key, no feedback within 1.5 s and the round did not advance in the next rounds. Attempt 2: the reloaded browser's player stopped at about (13.6, -7) for 60 s (no server corrections were recorded). A control run without reload in an anomaly round (AN005) resolved normally. Cause not found; it could be the test walker (teleport steps under software rendering) or a real reconnect problem. Needs a real-GPU manual check.
+- Reload during an ANOMALY round, then walking to the gate and deciding: in 2 of 3 attempts the round did not resolve within the test window. Attempt 1: both walked to the gate and pressed the key, no feedback within 1.5 s and the round did not advance in the next rounds. Attempt 2: the reloaded browser's player stopped at about (13.6, -7) for 60 s (no server corrections were recorded). A control run without reload in an anomaly round (AN005) resolved normally. **Cause found and fixed afterwards (see IMPLEMENTATION_PROGRESS.md, "Fix — reconnect/reload"): the server ignored the reloaded client's moves because its `seq` restarted at 0.**
 - 3-4 browser full rounds (walking to the gate with 4 software-rendered browsers is too slow here), a player leaving mid-game with the rest continuing, room cleanup after everybody leaves (5-minute expiry).
 
 ## I18N-1 (executed)
@@ -89,3 +89,25 @@ NOT resolved (not claimed as working):
 - Executed: tsc 0, server tsc 0, build 0, wrangler dry-run bundle ok, `npm test` 18 files / 189 tests passed. Unit tests check that `roundStart` has one change in every round with the same keys, no `ANxxx`/name/flag text, a stable decoy per round/revision, anomalies per seed unaffected by decoys, and that `applyChange` gives the same target state as `activate` for all enabled anomalies.
 - Real scene (headless Chrome, `?test=1`): 24/24 changes applied, 21 visual + 3 sound-only as expected, 24/24 decoys harmless, `reset()` ok.
 - Not tested: two browsers over `wrangler dev` with the new messages, sound by ear, a modified client (the remaining limit is documented).
+
+## P6-07 scripted room checks (executed, Node + `ws` client, `wrangler dev --local` on port 8787)
+Scripts kept outside the project (temporary). Results:
+- Create room, two players join, all ready, host starts: all three clients get `roundStart` with the same round id.
+- A player's socket drops mid-game: the room keeps the seat, and the host still receives the dropped player's position updates from the others.
+- The same player reconnects with its session token inside the 60 s grace: gets `welcome` with the same player id, and then the live game state.
+- The host leaves and does not return for more than 60 s: the seat is removed and the remaining player becomes host.
+- Empty room: after the last player left, the room answered `roomNotFound` at 4 min and 6.5 min. The removal time was not measured exactly, so the 5 min window is not confirmed; it was removed no later than 4 min.
+
+Still NOT tested here: reload in an anomaly round in a real browser (Playwright is not installed in the project; installing it needs approval), 3-4 browser full rounds, Thai multiplayer screens in a browser.
+
+## Phase 7 HUD smoke test (executed, headless Chrome, production build served by `wrangler dev --local`)
+- Browser: Chrome for Testing from the existing local Playwright cache (no new install); script kept outside the project.
+- Menu Play -> Start Game: crosshair shown, status "Round 1 Progress 0/8 Lives 3", objective line, decision prompt "Reach the Exit Gate to decide", player list "Players: You". Esc opens the pause menu. No page or console errors.
+- Screenshot checked: all HUD elements visible. Limit seen: the objective line sits over the station sign and is harder to read there (not changed).
+
+## Browser checks without install (executed, Chrome for Testing from the existing Playwright cache, `wrangler dev --local` on port 8787, production build)
+- **Thai multiplayer lobby:** language set to Thai in Settings, then Multiplayer opened. Labels are Thai (เล่นหลายคน, ชื่อของคุณ, สร้างห้อง, รหัสห้อง, เข้าร่วมห้อง, กลับ). No page or console errors. Screenshot checked: layout fits, no overlap. Not checked: the connection line and room screen in Thai after a room is joined.
+- **4 browsers in one room:** Ann creates a room, Ben, Cy and Dee join with the code; lobby shows 4/4; all four press Ready; the host starts; all four press Enter Game. HUD shows "Players 4/4: Ann (you), Ben, Cy, Dee". No page errors.
+- **Reload mid-round:** Ben reloads during round 1 (no decisions made). After reload the Multiplayer screen shows the room, Enter Game returns him to the game (Round 1, Progress 0/8, Lives 3), and Ann still sees Ben. Not tested: a reload during an anomaly round (round 1 was not checked for an active anomaly).
+- **Full round with 3-4 browsers: NOT done.** The Chrome is available, but the players would have to walk about 30 m through the station with turns and doors, and the browser build has no walking helper. Keyboard-only walking with pointer-lock turning is not automated here. Not claimed as working.
+- **Bundle size (production build):** JS 5,117,317 bytes raw (includes the Rapier WASM), gzip about 1.8 MB for JS + CSS together. Vite warns that the chunk is over 500 kB; code splitting is not done.
