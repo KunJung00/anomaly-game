@@ -24,6 +24,7 @@ export class GhostManager extends NpcManager {
   constructor(deps: GhostDeps) {
     super(deps);
     this.eventType = 'ghost';
+    this.keepAwayFromPlayer = false; // ghosts are meant to appear near the player
     this.sound = deps.sound;
   }
 

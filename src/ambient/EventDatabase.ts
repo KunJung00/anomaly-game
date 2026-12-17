@@ -142,7 +142,7 @@ export const AMBIENT_EVENTS: readonly AmbientEventDef[] = [
     guard: null, requires: null,
   },
   {
-    eventId: 'NE-12', name: 'Train Boarding', eventType: 'normal_npc', areas: 'G', stationWide: false,
+    eventId: 'NE-12', name: 'Waiting for the Train', eventType: 'normal_npc', areas: 'G', stationWide: false,
     characterId: 'NPC-06', triggerType: 'condition',
     durationMs: 20000, cooldownMs: 200000, spawnWeight: 2, maxPerRound: 1,
     multiplayerSupported: true, isAnomaly: false, enabled: true, minRoundMs: 0,

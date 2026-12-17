@@ -121,7 +121,7 @@ export class AmbientDirector {
     if (!ctx.exploring && this.deps.atmosphere.active) this.deps.atmosphere.cancel(150);
     // Nobody walks around while the player is at the Exit Gate (the decision), and a round change clears the people.
     if (!ctx.exploring || ctx.areaId === 'H') {
-      if (this.deps.npcs?.active) this.deps.npcs.cancel(500);
+      if (this.deps.npcs?.active) this.deps.npcs.cancel(1500);
       if (this.deps.ghosts?.active) this.deps.ghosts.cancel(500);
     }
     this.tickAccumMs += dtMs;
@@ -184,6 +184,8 @@ export class AmbientDirector {
     const def = getAmbientEvent(m.eventId);
     if (!def) return false;
     if (def.eventType !== 'atmosphere' && ctx.areaId === 'H') return false;
+    // Someone who joins (or reconnects) late does not get a person popping into the middle of a route.
+    if (def.eventType !== 'atmosphere' && m.elapsedMs > 1500) return false;
     const event: AmbientEvent = {
       instanceId: m.instanceId,
       roundId: m.roundId,
@@ -217,12 +219,12 @@ export class AmbientDirector {
     }
     if (!ctx.exploring || ctx.decided) {
       if (this.deps.atmosphere.active) this.deps.atmosphere.cancel(150);
-      if (this.deps.npcs?.active) this.deps.npcs.cancel(500);
+      if (this.deps.npcs?.active) this.deps.npcs.cancel(1500);
       if (this.deps.ghosts?.active) this.deps.ghosts.cancel(500);
       return;
     }
     if (ctx.areaId === 'H') {
-      if (this.deps.npcs?.active) this.deps.npcs.cancel(500);
+      if (this.deps.npcs?.active) this.deps.npcs.cancel(1500);
       if (this.deps.ghosts?.active) this.deps.ghosts.cancel(500);
     }
   }

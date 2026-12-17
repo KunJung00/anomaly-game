@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Group, Object3D } from 'three';
 import { AMBIENT_EVENTS, getAmbientEvent } from '../../src/ambient/EventDatabase';
 import { AMBIENT_CHARACTERS, BASE_CLIPS, ambientCharacter } from '../../src/ambient/AmbientCharacters';
-import { BENCH_SEATS, npcPlan, sampleNpcPlan } from '../../src/ambient/NpcChoreography';
+import { BENCH_SEATS, OUTSIDE, npcPlan, sampleNpcPlan } from '../../src/ambient/NpcChoreography';
 import type { NpcPlan, Pt } from '../../src/ambient/NpcChoreography';
 import { NpcManager } from '../../src/ambient/NpcManager';
 import type { NpcModel } from '../../src/ambient/NpcManager';
@@ -209,7 +209,7 @@ class FakeModel implements NpcModel {
   }
 }
 
-function makeManager(playerAt = { x: 0, z: 0 }) {
+function makeManager(playerAt = { x: 40, z: 40 }) {
   const root = new Group();
   const acquired: string[] = [];
   const released: FakeModel[] = [];
@@ -302,7 +302,7 @@ describe('NpcManager', () => {
   });
 
   it('does not animate characters far from the player', () => {
-    const near = makeManager({ x: 0, z: 0 });
+    const near = makeManager({ x: 0, z: -12 });
     const far = makeManager({ x: 200, z: 200 });
     for (const m of [near, far]) {
       m.npcs.start(ev('NE-06'));
@@ -310,6 +310,27 @@ describe('NpcManager', () => {
     }
     expect(near.models[0]!.updates).toBeGreaterThan(0);
     expect(far.models[0]!.updates).toBe(0);
+  });
+
+  it('people come in and leave through doors: they start and end behind a wall, never in the open', () => {
+    const isOutside = (p: Pt): boolean => OUTSIDE.some((o) => Math.hypot(o.out.x - p.x, o.out.z - p.z) < 0.01);
+    for (const e of NPC_EVENTS) {
+      for (const seed of SEEDS) {
+        for (const area of AREAS_FOR(e.eventId)) {
+          const plan = npcPlan(e.eventId, area, seed)!;
+          expect([e.eventId, 'start', plan.segs[0]!.from, isOutside(plan.segs[0]!.from)]).toEqual([e.eventId, 'start', plan.segs[0]!.from, true]);
+          expect([e.eventId, 'end', plan.segs[plan.segs.length - 1]!.to, isOutside(plan.segs[plan.segs.length - 1]!.to)]).toEqual([e.eventId, 'end', plan.segs[plan.segs.length - 1]!.to, true]);
+        }
+      }
+    }
+  });
+
+  it('does not start when the entrance is near the player or in the player\'s room', () => {
+    const near = makeManager({ x: 0, z: 6 }); // in the entrance area, 0.8 m from where NE-05 comes in
+    expect(near.npcs.start(ev('NE-05'))).toBe(false);
+    expect(near.models.length).toBe(0);
+    const away = makeManager({ x: 40, z: 40 });
+    expect(away.npcs.start(ev('NE-05'))).toBe(true);
   });
 
   it('adds the cleaner props for NE-04 and removes them at the end', () => {

@@ -73,6 +73,22 @@ export const DOOR = {
   D_G_platform: { x: 14.4, z: -5 },
 } as const;
 
+/**
+ * A few metres beyond each door, on the other side of the wall. People appear and disappear there (the fade happens
+ * behind the wall), so nobody pops in or out in the open: they walk through the door into view and back out again.
+ */
+export const OUTSIDE: ReadonlyArray<{ door: Pt; out: Pt }> = [
+  { door: DOOR.A_B_hall, out: { x: 0, z: 6.8 } },
+  { door: DOOR.B_D_hall, out: { x: 7.6, z: -3.5 } },
+  { door: DOOR.B_D_wait, out: { x: 4.4, z: -3.5 } },
+  { door: DOOR.B_C_hall, out: { x: 2, z: -6.8 } },
+  { door: DOOR.E_B_restroom, out: { x: -4.6, z: -7.5 } },
+  { door: DOOR.D_G_wait, out: { x: 15.6, z: -5 } },
+  { door: DOOR.D_G_platform, out: { x: 12.4, z: -5 } },
+];
+
+const outsideOf = (p: Pt): Pt | null => OUTSIDE.find((o) => o.door.x === p.x && o.door.z === p.z)?.out ?? null;
+
 /** Benches in the waiting area. Bench 03 is left out: it is the target of the "missing bench" anomaly. */
 export const BENCH_SEATS: ReadonlyArray<{ id: string; seat: Pt; approach: Pt; yaw: number }> = [
   { id: 'STATION_BENCH_WAITING_01', seat: { x: 7.35, z: -7.5 }, approach: { x: 7.35, z: -6.2 }, yaw: 0 },
@@ -128,10 +144,20 @@ export const pick = <T>(list: readonly T[], seed: number, k: number): T => list[
 const headingOf = (a: Pt, b: Pt): number => Math.atan2(b.x - a.x, b.z - a.z);
 const dist = (a: Pt, b: Pt): number => Math.hypot(b.x - a.x, b.z - a.z);
 
-export function finish(eventId: string, characterId: string, b: Builder, durationMs: number, cleaner: NpcPlan['cleaner'] = null): NpcPlan {
+export function finish(eventId: string, characterId: string, b: Builder, durationMs: number, cleaner: NpcPlan['cleaner'] = null, useDoors = true): NpcPlan {
   const FADE = 500;
+  // Come in through a door and leave through one: start and end a few metres outside it, behind the wall.
+  let from = b.start;
+  const lead = useDoors ? outsideOf(b.start) : null;
+  if (lead) {
+    b.steps.unshift({ type: 'walk', to: b.start, speed: WALK, clip: 'Walk', approach: false });
+    from = lead;
+  }
+  const lastWalk = [...b.steps].reverse().find((st) => st.type === 'walk');
+  const tail = useDoors && lastWalk && lastWalk.type === 'walk' ? outsideOf(lastWalk.to) : null;
+  if (tail) b.steps.push({ type: 'walk', to: tail, speed: WALK, clip: 'Walk', approach: false });
   let walkMs = 0;
-  let at = b.start;
+  let at = from;
   for (const s of b.steps) {
     if (s.type === 'walk') {
       walkMs += (dist(at, s.to) / s.speed) * 1000;
@@ -143,7 +169,7 @@ export function finish(eventId: string, characterId: string, b: Builder, duratio
   const spare = Math.max(durationMs - walkMs, acts.length * 1500);
   const segs: Seg[] = [];
   let t = 0;
-  let pos = b.start;
+  let pos = from;
   let yaw = 0;
   for (const s of b.steps) {
     if (s.type === 'walk') {
@@ -178,24 +204,23 @@ export function npcPlan(eventId: string, areaId: string | null, seed: number): N
       return finish(eventId, ch, b, dur);
     }
     case 'NE-02': {
-      // a security patrol: hall, then the waiting area, then along the platform; or the other way round
-      const route: Pt[] = [{ x: 0, z: 1.5 }, { x: 4.4, z: -0.6 }, DOOR.B_D_hall, DOOR.B_D_wait, { x: 9, z: -5 }, DOOR.D_G_wait, DOOR.D_G_platform, { x: 16, z: -4.4 }];
+      // a security patrol: hall, then the waiting area, out to the platform door; or the other way round
+      const route: Pt[] = [{ x: 0, z: 1.5 }, { x: 4.4, z: -0.6 }, DOOR.B_D_hall, DOOR.B_D_wait, { x: 9, z: -5 }, DOOR.D_G_wait];
       const forward = unit(seed, 1) < 0.5;
-      const pts = forward ? [hall, ...route] : [...route].reverse();
+      const pts = forward ? [hall, ...route] : [hall, ...route].reverse();
       const b = new Builder(pts[0]!);
       pts.slice(1).forEach((p, i, all) => {
         b.walk(p);
         if (i === Math.floor(all.length / 2)) b.act('LookLeftRight', 1, undefined, true, 4000);
       });
-      b.act('LookLeftRight', 1, undefined, true, 4000);
       return finish(eventId, ch, b, dur);
     }
     case 'NE-03':
     case 'NE-10': {
       const bench = pick(BENCH_SEATS, seed, 2);
-      const b = new Builder(DOOR.B_D_wait).walk(bench.approach).walk(bench.seat, { approach: true });
+      const b = new Builder(DOOR.D_G_wait).walk(bench.approach).walk(bench.seat, { approach: true });
       b.act(eventId === 'NE-03' ? 'SitRead' : 'Sit', 1, bench.yaw);
-      b.walk(bench.approach, { approach: true }).walk(DOOR.B_D_wait);
+      b.walk(bench.approach, { approach: true }).walk(DOOR.D_G_wait);
       return finish(eventId, ch, b, dur);
     }
     case 'NE-04': {
@@ -235,7 +260,7 @@ export function npcPlan(eventId: string, areaId: string | null, seed: number): N
       return finish(eventId, ch, b, dur);
     }
     case 'NE-09': {
-      const b = new Builder(DOOR.B_D_wait).walk({ x: 10, z: -5.2 });
+      const b = new Builder(DOOR.D_G_wait).walk({ x: 10, z: -5.2 });
       b.act('PhoneCall', 1, Math.PI / 2);
       b.walk(DOOR.D_G_wait);
       return finish(eventId, ch, b, dur);
@@ -247,8 +272,9 @@ export function npcPlan(eventId: string, areaId: string | null, seed: number): N
       return finish(eventId, ch, b, dur);
     }
     case 'NE-12': {
-      // boards a train that is not drawn: walks to the platform edge and steps out of sight (fades)
-      const b = new Builder(DOOR.D_G_platform).walk({ x: 16.2, z: -1.5 }, { speed: 1.4 }).walk({ x: 16.8, z: -4.5 }, { speed: 1.4 }).walk({ x: 18.8, z: -4.5 }, { speed: 1.4 });
+      // walks out onto the platform to the edge to look for the train, and back to the waiting area (never stands still there)
+      const b = new Builder(DOOR.D_G_platform).walk({ x: 16.2, z: -1.5 }).walk({ x: 16.8, z: -4.5 }).walk({ x: 18.8, z: -4.5 });
+      b.walk({ x: 16.8, z: -4.5 }).walk({ x: 16.2, z: -1.5 }).walk(DOOR.D_G_platform);
       return finish(eventId, ch, b, dur);
     }
     default:

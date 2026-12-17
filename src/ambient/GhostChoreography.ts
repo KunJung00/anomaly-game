@@ -1,6 +1,9 @@
 import { getAmbientEvent } from './EventDatabase';
-import { BENCH_SEATS, Builder, DOOR, finish, pick, unit } from './NpcChoreography';
+import { BENCH_SEATS, Builder, DOOR, finish as finishPlan, pick, unit } from './NpcChoreography';
 import type { NpcPlan, Pt } from './NpcChoreography';
+
+/** Ghosts do not use the doors: they simply are there (and are gone). */
+const finish = (eventId: string, characterId: string, b: Builder, durationMs: number): NpcPlan => finishPlan(eventId, characterId, b, durationMs, null, false);
 
 /**
  * Ghost choreography — what each ghost event (GE-01..08) looks like. Same timeline format as the NPC events

@@ -3,6 +3,7 @@ import type { Object3D } from 'three';
 import type { AmbientEvent } from './AmbientTypes';
 import { npcPlan, sampleNpcPlan } from './NpcChoreography';
 import type { NpcPlan } from './NpcChoreography';
+import { areaAt } from '../world/maps/abandoned-station/StationLayout';
 
 /** What NpcManager needs from a character model (AmbientCharacterModel fits; tests use a fake). */
 export interface NpcModel {
@@ -47,6 +48,8 @@ export class NpcManager {
   protected readonly running: NpcActive[] = [];
   /** The kind of event this manager plays. */
   protected eventType: AmbientEvent['eventType'] = 'normal_npc';
+  /** Do not start an event whose entrance is close to the player (people never appear next to you). */
+  protected keepAwayFromPlayer = true;
   protected readonly materials: MeshStandardMaterial[] = [];
   private readonly geometries: Array<BoxGeometry | CylinderGeometry> = [];
   /** How many events were started (tests and QA). */
@@ -70,6 +73,14 @@ export class NpcManager {
     if (event.eventType !== this.eventType) return false;
     const plan = this.makePlan(event, profile);
     if (!plan) return false;
+    const first = plan.segs[0];
+    if (this.keepAwayFromPlayer && first && elapsedMs < 1500) {
+      // Someone appearing near you (or in the same room) looks like an anomaly: wait for a better moment.
+      const p = this.deps.player();
+      const d = Math.hypot(first.from.x - p.x, first.from.z - p.z);
+      const sameArea = areaAt(first.from.x, first.from.z)?.id === areaAt(p.x, p.z)?.id;
+      if (d < 8 || (sameArea && d < 15)) return false;
+    }
     const model = this.deps.pool.acquire(plan.characterId);
     model.object.visible = false;
     this.deps.root.add(model.object);

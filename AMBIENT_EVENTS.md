@@ -31,7 +31,7 @@ Changes to existing files (all additive): `StationLighting` (separate ambient li
 ## NPC rules (Phase 3)
 
 - NPCs have no physics body or collider and are not anomaly targets. They walk through doors only, keep 0.3 m away from furniture (a test checks every route against the station layout, walls and props), and are animated only within 35 m of the player.
-- Nobody stands still on the platform: NE-02 pauses there for at most 4 s (a look left and right), and NE-12 only walks to the platform edge and fades (the train is not drawn).
+- Nobody stands still on the platform: NE-02 pauses there for at most 4 s (a look left and right), and NE-12 walks to the platform edge and back (no train is drawn).
 - Sitting NPCs (NE-03, NE-10) use benches 01, 02, 04 and 05, never bench 03 (the target of the missing-bench anomaly); the scheduler also skips them while that anomaly is active.
 - The cleaner (NE-04) brings a bucket, a wet-floor sign and a mop (plain meshes, removed at the end).
 - When the player reaches the Exit Gate or the round changes, active NPCs fade out. A scheduled NPC is never started during a decision.
@@ -70,4 +70,13 @@ Events per round, Normal: 1.12 (60 s round), 1.74 (120 s), 2.66 (240 s). Ghosts 
 - First time a character model is shown there is a one-off hitch (about 0.28 s in software rendering) while the model loads and uploads. Later events have no hitch. A possible later improvement: call `AmbientCharacterPool.preload` while the player is in the tutorial.
 - Reduce flashing: light plans in the `reduced` profile have no flicker or sharp drops (outage floor 55 %), ghosts fade slowly (>= 1.2 s) and never pop; covered by `ambientAtmosphere` and `ambientGhost` tests.
 - Rules check (tests): no file in `src/ambient` imports anomaly, round, score or prop code; no event touches `submitDecision`; every event has `isAnomaly = false`; messages carry no anomaly data.
-- Known limits (unchanged): mirrors are painted pictures (GE-06 is a glimpse), exit door is solid (GE-08 stands in front), a ghost directly behind the player's own model is hidden by it in third person, AE-07 door movement is sound only, NE-12 only fades at the platform edge.
+- Known limits (unchanged): mirrors are painted pictures (GE-06 is a glimpse), exit door is solid (GE-08 stands in front), a ghost directly behind the player's own model is hidden by it in third person, AE-07 door movement is sound only.
+
+## People never pop in or out (fix after playtest)
+
+A player reported NPCs appearing and vanishing for no reason, which looked like an anomaly. Now:
+- Every NPC walks in through a door and leaves through one: its route starts and ends a few metres *behind* the wall (`OUTSIDE` in `NpcChoreography.ts`), so the fade happens out of sight.
+- An NPC does not start if its entrance is within 8 m of the player, or in the same room within 15 m (the scheduler simply moves on). Ghosts are exempt: they are meant to appear.
+- Events in the waiting area (NE-03, NE-09, NE-10) come in from the platform door; NE-02 patrols hall to platform door; NE-12 (renamed "Waiting for the Train") walks out and back.
+- When the player reaches the Exit Gate, nearby people fade out over 1.5 s instead of 0.5 s.
+- Multiplayer: a player who joins or reconnects more than 1.5 s into a person event does not see it (no figure appearing mid-route).

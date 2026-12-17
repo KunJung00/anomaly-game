@@ -74,9 +74,9 @@ const CTX = { exploring: true, roundId: 1, areaId: 'B', decided: false };
 describe('AmbientDirector multiplayer', () => {
   it('starts an event with its elapsed time and dedupes by instance', () => {
     const { d, calls } = makeDirector();
-    expect(d.onWorldEvent(valid({ elapsedMs: 2000 }), CTX)).toBe(true);
-    expect(calls[0].elapsed).toBe(2000);
-    expect(d.onWorldEvent(valid({ elapsedMs: 2000 }), CTX)).toBe(false);
+    expect(d.onWorldEvent(valid({ elapsedMs: 1000 }), CTX)).toBe(true);
+    expect(calls[0].elapsed).toBe(1000);
+    expect(d.onWorldEvent(valid({ elapsedMs: 1000 }), CTX)).toBe(false);
     expect(calls.length).toBe(1);
   });
   it('thins by roll and level', () => {
