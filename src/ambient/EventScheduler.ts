@@ -3,7 +3,7 @@ import { AMBIENT_CONFIG as C, AMBIENT_LEVEL_PARAMS, AREA_NEIGHBOURS } from './Am
 import { AMBIENT_EVENTS, getAmbientEvent } from './EventDatabase';
 import { EventArbiter } from './EventArbiter';
 import type { ArbiterSnapshot } from './EventArbiter';
-import type { AmbientEvent, AmbientEventDef, AmbientLevel, AmbientWorld, AnomalyHints } from './AmbientTypes';
+import type { AmbientEvent, AmbientEventDef, AmbientEventType, AmbientLevel, AmbientWorld, AnomalyHints } from './AmbientTypes';
 
 export interface AmbientSchedulerOptions {
   /** Seed of the ambient stream (separate from the anomaly and the scare seeds). */
@@ -70,6 +70,7 @@ export class EventScheduler {
   private history: string[] = [];
   private counts = new Map<string, number>();
   private cooldownUntil = new Map<string, number>();
+  private types: ReadonlySet<AmbientEventType> = new Set<AmbientEventType>(['ghost', 'normal_npc', 'atmosphere']);
 
   constructor(options: AmbientSchedulerOptions) {
     this.opts = { ...options };
@@ -77,6 +78,11 @@ export class EventScheduler {
 
   setLevel(level: AmbientLevel): void {
     this.opts = { ...this.opts, level };
+  }
+
+  /** Only these kinds of event are scheduled (the others are not implemented yet or are switched off). */
+  setTypes(types: readonly AmbientEventType[]): void {
+    this.types = new Set(types);
   }
 
   // ---- diagnostics ----
@@ -207,7 +213,7 @@ export class EventScheduler {
     const out: Candidate[] = [];
     const roundMs = this.gt - this.roundStartGt;
     for (const def of AMBIENT_EVENTS) {
-      if (!def.enabled || def.isAnomaly) continue;
+      if (!def.enabled || def.isAnomaly || !this.types.has(def.eventType)) continue;
       if (roundMs < def.minRoundMs) continue;
       if ((this.counts.get(def.eventId) ?? 0) >= def.maxPerRound) continue;
       if (this.gt < (this.cooldownUntil.get(def.eventId) ?? 0)) continue;

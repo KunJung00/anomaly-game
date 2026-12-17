@@ -224,6 +224,13 @@ export class AudioSystem implements SoundEffects {
     return { context: ctx, input: this.scareIn };
   }
 
+  /** Input of the effects bus (it is ducked by the held-breath dip), or null when sound is not running. */
+  effectsBus(): { context: AudioContext; input: AudioNode } | null {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.sfx) return null;
+    return { context: ctx, input: this.sfx };
+  }
+
   /** Loudness of the scare bus (the caller passes effects volume x scare volume). */
   setScareLevel(level: number): void {
     this.scareLevel = Math.min(Math.max(level, 0), 1);

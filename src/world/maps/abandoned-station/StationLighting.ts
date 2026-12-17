@@ -145,6 +145,8 @@ interface RuntimeArea {
   fixtureMaterial: MeshStandardMaterial;
   /** Multiplier set from outside (jump scares); 1 = untouched. */
   scale: number;
+  /** Layer used by ambient events (see setAmbientScale). */
+  ambientScale: number;
   appliedScale: number;
 }
 
@@ -203,6 +205,7 @@ export class StationLighting {
         baseIntensity: lights.map((light) => light.intensity),
         fixtureMaterial,
         scale: 1,
+        ambientScale: 1,
         appliedScale: 1,
       });
     }
@@ -223,16 +226,27 @@ export class StationLighting {
     for (const a of this.areas) a.scale = 1;
   }
 
+  /** A second, separate layer used by ambient events (flicker, outage). It multiplies with the scare layer. */
+  setAmbientScale(areaId: string, scale: number): void {
+    const area = this.areas.find((a) => a.def.areaId === areaId);
+    if (area) area.ambientScale = Math.min(Math.max(scale, 0), 1);
+  }
+
+  resetAmbientScales(): void {
+    for (const a of this.areas) a.ambientScale = 1;
+  }
+
   update(elapsed: number): void {
     for (const area of this.areas) {
       const { flicker, pulse } = area.def;
+      const layers = area.scale * area.ambientScale;
       if (!flicker && !pulse) {
-        if (area.scale !== area.appliedScale) {
+        if (layers !== area.appliedScale) {
           area.lights.forEach((light, i) => {
-            light.intensity = (area.baseIntensity[i] ?? 0) * area.scale;
+            light.intensity = (area.baseIntensity[i] ?? 0) * layers;
           });
-          area.fixtureMaterial.emissiveIntensity = 1.6 * area.scale;
-          area.appliedScale = area.scale;
+          area.fixtureMaterial.emissiveIntensity = 1.6 * layers;
+          area.appliedScale = layers;
         }
         continue;
       }
@@ -242,8 +256,8 @@ export class StationLighting {
       } else if (pulse) {
         factor = pulse.min + (1 - pulse.min) * (0.5 + 0.5 * Math.sin(elapsed * pulse.speed));
       }
-      factor *= area.scale;
-      area.appliedScale = area.scale;
+      factor *= layers;
+      area.appliedScale = layers;
       area.lights.forEach((light, i) => {
         light.intensity = (area.baseIntensity[i] ?? 0) * factor;
       });

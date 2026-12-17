@@ -392,6 +392,8 @@ export class MenuSystem {
     this.slider(panel, t('settings.scareVolume'), s.scareVolume, sv.min, sv.max, 0.05, (v) => this.settings.update({ scareVolume: v }), pct);
     if (this.actions.previewScare) panel.appendChild(this.button(t('settings.scarePreview'), () => this.actions.previewScare?.(), 'secondary'));
     panel.appendChild(el('div', 'menu-note', t('settings.scareNote')));
+    this.select(panel, t('settings.ambient'), s.ambientEvents, ['off', 'low', 'normal', 'high'], (v) => t(`settings.ambient.${v}` as const), (v) => this.settings.update({ ambientEvents: v }));
+    panel.appendChild(el('div', 'menu-note', t('settings.ambientNote')));
 
     panel.appendChild(
       this.button(t('settings.reset'), () => {

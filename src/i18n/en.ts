@@ -93,6 +93,12 @@ export const en = {
   'settings.scareVolume': 'Scare Sound Volume',
   'settings.scarePreview': 'Preview a scare',
   'settings.scareNote': 'Scares are only sounds and brief shadows. They never change what is real in the station. In multiplayer all players share the same scare timing, but each player sees them at their own settings.',
+  'settings.ambient': 'Ambient Events',
+  'settings.ambient.off': 'Off',
+  'settings.ambient.low': 'Low',
+  'settings.ambient.normal': 'Normal',
+  'settings.ambient.high': 'High',
+  'settings.ambientNote': 'Trains, announcements, light faults and distant sounds that make the station feel alive. They are only atmosphere and never tell you what is wrong. Light faults follow the Reduce Flashing setting.',
 
   // Intro (story and how to play)
   'intro.story.title': 'The Last Train',

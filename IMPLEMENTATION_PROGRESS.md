@@ -293,3 +293,7 @@ Pipeline: candidates (enabled, round window, multiplayer flag, activatable) -> w
 - **Files:** `src/ui/Intro.ts`, `MenuSystem.ts` (`intro` screen), `en.ts`/`th.ts` (`intro.*`, `menu.howToPlay`), `main.css`, `Application.ts` (passes storage), `tests/unit/intro.test.ts`.
 - **Validation executed:** tsc 0, build 0, `npm test` 19 files / 197 tests passed.
 - **Limits:** the story text is a draft written by the assistant (the GDD has no story); the intro was not looked at in a browser; it is not shown before multiplayer games; it is plain text pages, not an animated 3D cutscene. Free exploration before round 1 (walk to a door to start) is not built yet.
+
+## Ambient events (ghosts, NPCs, atmosphere)
+
+Phase 0 (scheduler, database, arbiter) and Phase 1 (atmosphere events AE-01..08 in singleplayer, Ambient Events setting) are done. See `AMBIENT_EVENTS.md`. Phases 2-6 (characters, NPC events, ghost events, multiplayer, polish) are not started.

@@ -2,6 +2,8 @@ import { DEFAULT_CHARACTER_ID, sanitizeCharacterId } from '../player/CharacterCa
 import { DEFAULT_LANGUAGE, sanitizeLanguage } from '../i18n/I18n';
 import type { Language } from '../i18n/I18n';
 import { REDUCE_FLASHING_MODES, SCARE_LEVELS, SCARE_MAX_INTENSITIES } from '../jumpscare/ScareTypes';
+import { AMBIENT_LEVELS } from '../ambient/AmbientTypes';
+import type { AmbientLevel } from '../ambient/AmbientTypes';
 import type { ReduceFlashing, ScareLevel, ScareMaxIntensity } from '../jumpscare/ScareTypes';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
@@ -28,6 +30,8 @@ export interface Settings {
   reduceFlashing: ReduceFlashing;
   /** Loudness of scare sounds (on top of the master and effects volume). */
   scareVolume: number;
+  /** How often ambient events (station sounds, light faults, later ghosts and passers-by) happen. */
+  ambientEvents: AmbientLevel;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -43,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scareMaxIntensity: 'full',
   reduceFlashing: 'auto',
   scareVolume: 0.7,
+  ambientEvents: 'normal',
 };
 
 export const SETTING_LIMITS = {
@@ -79,6 +84,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     scareMaxIntensity: SCARE_MAX_INTENSITIES.includes(r.scareMaxIntensity as ScareMaxIntensity) ? (r.scareMaxIntensity as ScareMaxIntensity) : DEFAULT_SETTINGS.scareMaxIntensity,
     reduceFlashing: REDUCE_FLASHING_MODES.includes(r.reduceFlashing as ReduceFlashing) ? (r.reduceFlashing as ReduceFlashing) : DEFAULT_SETTINGS.reduceFlashing,
     scareVolume: clamp(r.scareVolume, SETTING_LIMITS.scareVolume.min, SETTING_LIMITS.scareVolume.max, DEFAULT_SETTINGS.scareVolume),
+    ambientEvents: AMBIENT_LEVELS.includes(r.ambientEvents as AmbientLevel) ? (r.ambientEvents as AmbientLevel) : DEFAULT_SETTINGS.ambientEvents,
   };
 }
 

@@ -26,6 +26,11 @@ import { MenuSystem } from '../ui/MenuSystem';
 import { QUALITY_PIXEL_RATIO, SettingsStore } from '../ui/Settings';
 import type { KeyValueStorage, Settings } from '../ui/Settings';
 import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
+import { AmbientDirector } from '../ambient/AmbientDirector';
+import { AtmosphereManager } from '../ambient/AtmosphereManager';
+import { NO_HINTS } from '../ambient/AmbientTypes';
+import type { AnomalyHints } from '../ambient/AmbientTypes';
+import { ANOMALY_DEFINITIONS } from '../anomalies/AnomalyDatabase';
 import { ScareDirector } from '../jumpscare/ScareDirector';
 import { ScareOverlay } from '../jumpscare/ScareOverlay';
 import { ScarePresenter } from '../jumpscare/ScarePresenter';
@@ -51,6 +56,7 @@ interface Session {
   remote: RemotePlayers;
   mpHud: GameHud | null;
   scares: ScareDirector;
+  ambient: AmbientDirector;
   scareOverlay: ScareOverlay;
   scareSilhouette: ScareSilhouette;
 }
@@ -187,6 +193,29 @@ export class Application {
       (window as unknown as Record<string, unknown>).__scarePresenter = scarePresenter;
     }
 
+    // Ambient events: sound and light only (Phase 1: atmosphere). Read-only look at the active anomalies, so an
+    // event that looks like one is not shown at the same time; it never changes any game state.
+    const atmosphere = new AtmosphereManager({
+      lighting: environment instanceof AbandonedStation ? environment.lighting : null,
+      audio,
+      pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z }),
+      areaCenter: (id) => AREAS.find((a) => a.id === id)?.center ?? null,
+    });
+    const ambient = new AmbientDirector({
+      atmosphere,
+      settings: () => settings.value,
+      prefersReducedMotion: () => (typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : null),
+      audioRunning: () => audio.contextState === 'running',
+      hidden: () => document.hidden,
+      makeSeed: ambientSeed,
+      hints: () => anomalyHints(game?.anomalies.active ?? []),
+      types: ['atmosphere'],
+    });
+    if (new URLSearchParams(window.location.search).get('test') === '1') {
+      (window as unknown as Record<string, unknown>).__ambient = ambient;
+      (window as unknown as Record<string, unknown>).__atmosphere = atmosphere;
+    }
+
     let menu: MenuSystem | null = null;
     let rooms: RoomClient | null = null;
     if (game) {
@@ -203,6 +232,7 @@ export class Application {
         startGame: () => {
           controller.restart();
           scares.resetSession();
+          ambient.resetSession();
           begin();
         },
         resumeGame: begin,
@@ -274,7 +304,7 @@ export class Application {
         if (state.stage === 'none') this.endMultiplayer();
       };
     }
-    this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud, scares, scareOverlay, scareSilhouette };
+    this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud, scares, ambient, scareOverlay, scareSilhouette };
     if (game) {
       this.setMode('menu');
       // A room kept from before a reload is only offered in the menu ("Rejoin"); the game never joins by itself.
@@ -289,7 +319,7 @@ export class Application {
     document.body.dataset.mode = mode;
     const session = this.session;
     if (!session) return;
-    const { menu, game, input, audio, mpHud, scares } = session;
+    const { menu, game, input, audio, mpHud, scares, ambient } = session;
     game?.setHudVisible(mode === 'playing' && !this.inMulti);
     mpHud?.setVisible(mode === 'playing' && this.inMulti);
     if (mode === 'playing') {
@@ -298,6 +328,7 @@ export class Application {
       input.unlockPointer();
       audio.setPaused(true);
       scares.cancelAll(0);
+      ambient.cancelAll(0);
       menu?.show(mode === 'menu' ? 'main' : 'pause');
     }
   }
@@ -319,6 +350,7 @@ export class Application {
     if (session) {
       session.remote.setPlayers([]);
       session.scares.resetSession();
+      session.ambient.resetSession();
       session.game?.anomalies.reset();
       session.game?.restart();
     }
@@ -347,8 +379,9 @@ export class Application {
   dispose(): void {
     this.loop.stop();
     if (this.session) {
-      const { player, environment, input, physics, hint, debug, game, audio, menu, remote, mpHud, scares, scareOverlay, scareSilhouette } = this.session;
+      const { player, environment, input, physics, hint, debug, game, audio, menu, remote, mpHud, scares, ambient, scareOverlay, scareSilhouette } = this.session;
       scares.cancelAll(0);
+      ambient.cancelAll(0);
       scareOverlay.dispose();
       scareSilhouette.dispose();
       menu?.dispose();
@@ -373,7 +406,7 @@ export class Application {
     if (!session) {
       return;
     }
-    const { physics, player, cameraController, input, hint, debug, environment, game, audio, remote, mpHud, scares } = session;
+    const { physics, player, cameraController, input, hint, debug, environment, game, audio, remote, mpHud, scares, ambient } = session;
 
     environment.update?.(time.elapsed);
 
@@ -432,6 +465,11 @@ export class Application {
         x: player.position.x,
         z: player.position.z,
       });
+      ambient.updateSingle(time.delta, {
+        exploring: state.phase === 'exploring',
+        roundNumber: state.roundNumber,
+        areaId: areaAt(player.position.x, player.position.z)?.id ?? null,
+      });
     }
     if (this.inMulti && this.multi) {
       this.multi.update(time.delta, {
@@ -484,4 +522,22 @@ function rulesFromUrl(params: URLSearchParams): GameRules {
   if (lives !== null) rules.startingLives = lives;
   if (chance !== null) rules.anomalyChance = chance;
   return validateRules(rules).length === 0 ? rules : { ...DEFAULT_RULES, seed: rules.seed };
+}
+
+/** Seed of the ambient stream: random for every game, or ?ambientSeed= for QA. */
+function ambientSeed(): number {
+  const fixed = Number(new URLSearchParams(window.location.search).get('ambientSeed'));
+  return Number.isFinite(fixed) && fixed !== 0 ? fixed >>> 0 : Math.floor(Math.random() * 0x100000000) >>> 0;
+}
+
+/** Facts about the active anomalies that an ambient event must not imitate. Read-only: no ids leave this function. */
+function anomalyHints(activeIds: readonly string[]): AnomalyHints {
+  if (activeIds.length === 0) return NO_HINTS;
+  const defs = ANOMALY_DEFINITIONS.filter((d) => activeIds.includes(d.id));
+  return {
+    mirrorActive: defs.some((d) => d.secondaryTags.includes('mirror')),
+    platformFigureActive: defs.some((d) => d.secondaryTags.includes('figure')),
+    electricalAreas: defs.filter((d) => d.secondaryTags.includes('electrical')).map((d) => d.areaId),
+    benchMissing: defs.some((d) => d.id === 'AN010'),
+  };
 }
