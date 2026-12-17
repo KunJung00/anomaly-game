@@ -1,0 +1,401 @@
+import { PerspectiveCamera, Vector3 } from 'three';
+import { GameLoop } from '../core/GameLoop';
+import type { Time } from '../core/Time';
+import { CameraController } from '../engine/CameraController';
+import { Renderer } from '../engine/Renderer';
+import { SceneManager } from '../engine/SceneManager';
+import { DebugOverlay } from '../debug/DebugOverlay';
+import { InputManager } from '../input/InputManager';
+import { PhysicsWorld } from '../physics/PhysicsWorld';
+import { PlayerController } from '../player/PlayerController';
+import type { GameMap } from '../world/GameMap';
+import { GreyboxEnvironment } from '../world/GreyboxEnvironment';
+import { AbandonedStation } from '../world/maps/abandoned-station/AbandonedStation';
+import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
+import type { GameRules } from '../gameplay/GameRules';
+import { GameController } from '../gameplay/GameController';
+import { AudioSystem } from '../audio/AudioSystem';
+import { STATION_AMBIENCE } from '../audio/StationAudio';
+import { browserNetworkDeps } from '../multiplayer/NetworkClient';
+import { browserRoomDeps, RoomClient } from '../multiplayer/RoomClient';
+import { MultiplayerSession } from '../multiplayer/MultiplayerSession';
+import { RemotePlayers } from '../multiplayer/RemotePlayers';
+import { GameHud } from '../ui/GameHud';
+import { MenuSystem } from '../ui/MenuSystem';
+import { QUALITY_PIXEL_RATIO, SettingsStore } from '../ui/Settings';
+import type { KeyValueStorage, Settings } from '../ui/Settings';
+import { areaAt } from '../world/maps/abandoned-station/StationLayout';
+
+/** Initial camera FOV from the project specification (section 11). */
+const CAMERA_FOV = 65;
+
+/** Everything that exists only after the asynchronous init has completed. */
+interface Session {
+  physics: PhysicsWorld;
+  environment: GameMap;
+  player: PlayerController;
+  cameraController: CameraController;
+  input: InputManager;
+  hint: HTMLElement;
+  debug: DebugOverlay;
+  game: GameController | null;
+  audio: AudioSystem;
+  settings: SettingsStore;
+  menu: MenuSystem | null;
+  rooms: RoomClient | null;
+  remote: RemotePlayers;
+  mpHud: GameHud | null;
+}
+
+type Mode = 'menu' | 'playing' | 'paused';
+
+/**
+ * Application — top-level bootstrap object for Anomaly Game.
+ *
+ * Wires renderer, scene, physics, input, player, camera and the Phase 1
+ * greybox test environment together. Call `init()` (async, loads the Rapier
+ * WASM) before `start()`.
+ */
+export class Application {
+  private readonly root: HTMLElement;
+  private readonly renderer: Renderer;
+  private readonly sceneManager: SceneManager;
+  private readonly camera: PerspectiveCamera;
+  private readonly loop: GameLoop;
+  private session: Session | null = null;
+  private mode: Mode = 'playing';
+  /** The running multiplayer game, if the player has joined one (null in singleplayer). */
+  private multi: MultiplayerSession | null = null;
+  /** The player pressed Enter Game and is inside the multiplayer world. */
+  private inMulti = false;
+
+  constructor(root: HTMLElement) {
+    this.root = root;
+    this.renderer = new Renderer(root);
+    this.sceneManager = new SceneManager();
+    this.camera = new PerspectiveCamera(CAMERA_FOV, 1, 0.1, 200);
+
+    this.renderer.onResize((width, height) => {
+      this.camera.aspect = width / height;
+      this.camera.updateProjectionMatrix();
+    });
+
+    this.loop = new GameLoop(
+      (time) => this.update(time),
+      () => this.renderer.render(this.sceneManager.scene, this.camera),
+    );
+  }
+
+  /** Load asynchronous resources and build the Phase 1 test scene. */
+  async init(): Promise<void> {
+    const physics = await PhysicsWorld.create();
+    // MAP_001 by default; `?map=greybox` loads the Phase 1 test room.
+    const useTestRoom = new URLSearchParams(window.location.search).get('map') === 'greybox';
+    const environment: GameMap = useTestRoom ? new GreyboxEnvironment(physics) : new AbandonedStation(physics);
+    const spawn = new Vector3(environment.spawn.x, environment.spawn.y, environment.spawn.z);
+    const player = new PlayerController(physics, spawn);
+    physics.syncQueries();
+
+    const input = new InputManager(this.renderer.canvas);
+    const cameraController = new CameraController(this.camera, physics);
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'Click to capture mouse  ·  WASD move  ·  Shift sprint  ·  Esc release';
+
+    if (environment.atmosphere) {
+      this.sceneManager.setAtmosphere(environment.atmosphere);
+    }
+    this.sceneManager.add(environment.root);
+    this.sceneManager.add(player.object);
+    this.root.appendChild(hint);
+    const debug = new DebugOverlay(this.root);
+
+    cameraController.update(0, player.renderPosition, player.collider);
+    const audio = new AudioSystem();
+    let game: GameController | null = null;
+    if (environment instanceof AbandonedStation) {
+      const rules = rulesFromUrl(new URLSearchParams(window.location.search));
+      game = new GameController(this.root, rules, environment.props, {
+        teleportPlayerToSpawn: () => {
+          player.teleport(environment.spawn.x, environment.spawn.y, environment.spawn.z, 0);
+          cameraController.yaw = 0;
+          cameraController.update(0, player.renderPosition, player.collider);
+        },
+        playerPosition: () => player.position,
+      }, audio);
+      for (const emitter of STATION_AMBIENCE) {
+        audio.startCue(emitter.key, emitter.cue, emitter.position);
+      }
+      // Test hook (only with ?test=1): lets automated checks read the round state.
+      if (new URLSearchParams(window.location.search).get('test') === '1') {
+        (window as unknown as Record<string, unknown>).__anomalyGame = game;
+        (window as unknown as Record<string, unknown>).__audio = audio;
+        (window as unknown as Record<string, unknown>).__player = player;
+      }
+    }
+    const settings = new SettingsStore(safeStorage());
+    const applySettings = (s: Settings): void => {
+      audio.setMasterVolume(s.masterVolume);
+      audio.setSfxVolume(s.sfxVolume);
+      cameraController.sensitivityScale = s.mouseSensitivity;
+      this.renderer.setResolution(QUALITY_PIXEL_RATIO[s.graphicsQuality], s.renderScale);
+      player.model.setCharacter(s.character);
+    };
+    applySettings(settings.value);
+    settings.onChange(applySettings);
+
+    let menu: MenuSystem | null = null;
+    let rooms: RoomClient | null = null;
+    if (game) {
+      const controller = game;
+      // Sound is only allowed after a user gesture; the menu clicks are that gesture.
+      const begin = (): void => {
+        this.setMode('playing');
+        audio.unlock();
+        audio.setPaused(false);
+        input.lockPointer();
+      };
+      rooms = new RoomClient(browserRoomDeps(browserNetworkDeps()));
+      menu = new MenuSystem(this.root, settings, {
+        startGame: () => {
+          controller.restart();
+          begin();
+        },
+        resumeGame: begin,
+        enterMultiplayer: () => {
+          if (!this.multi) return;
+          this.inMulti = true;
+          begin();
+        },
+        quitToMenu: () => {
+          if (this.inMulti) this.leaveMultiplayer();
+          else this.setMode('menu');
+        },
+      }, rooms);
+      input.onPointerLockLost = () => {
+        if (this.mode === 'playing') this.setMode('paused');
+      };
+    }
+    const remote = new RemotePlayers();
+    this.sceneManager.add(remote.root);
+    if (new URLSearchParams(window.location.search).get('test') === '1') {
+      (window as unknown as Record<string, unknown>).__remote = remote;
+    }
+    let mpHud: GameHud | null = null;
+    if (game && rooms) {
+      const controller = game;
+      const roomClient = rooms;
+      mpHud = new GameHud(this.root);
+      mpHud.setVisible(false);
+      roomClient.onServerMessage = (m) => {
+        if (m.type === 'roundStart' && !this.multi) {
+          // A multiplayer game starts: take over the world from the singleplayer game.
+          controller.anomalies.reset();
+          this.multi = new MultiplayerSession(
+            {
+              teleportToSpawn: () => {
+                player.teleport(environment.spawn.x, environment.spawn.y, environment.spawn.z, 0);
+                cameraController.yaw = 0;
+                cameraController.update(0, player.renderPosition, player.collider);
+              },
+              teleportTo: (x, y, z) => player.teleport(x, y, z, cameraController.yaw),
+              pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z, yaw: cameraController.yaw }),
+              areaId: () => areaAt(player.position.x, player.position.z)?.id ?? null,
+              send: (message) => roomClient.send(message),
+              players: () => roomClient.state.players,
+              myId: () => roomClient.state.playerId,
+              totalRounds: () => roomClient.state.totalRounds,
+              startingLives: () => roomClient.state.startingLives,
+            },
+            controller.anomalies,
+            remote,
+          );
+          this.multi.onExit = () => this.leaveMultiplayer();
+          if (this.mode === 'playing') {
+            // The player was in a singleplayer run: send them to the menu to join with a click.
+            this.setMode('menu');
+            menu?.show('multiplayer');
+          }
+        }
+        this.multi?.handle(m);
+      };
+      const menuChange = roomClient.onChange;
+      roomClient.onChange = (state) => {
+        menuChange(state);
+        if (state.stage === 'none') this.endMultiplayer();
+      };
+    }
+    this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud };
+    if (game) {
+      this.setMode('menu');
+      // After a page reload, go back into the room the player was in.
+      if (rooms?.resume()) menu?.show('multiplayer');
+    } else {
+      this.setMode('playing');
+    }
+  }
+
+  /** Switch between main menu, play and pause; shows/hides the matching UI. */
+  private setMode(mode: Mode): void {
+    this.mode = mode;
+    document.body.dataset.mode = mode;
+    const session = this.session;
+    if (!session) return;
+    const { menu, game, input, audio, mpHud } = session;
+    game?.setHudVisible(mode === 'playing' && !this.inMulti);
+    mpHud?.setVisible(mode === 'playing' && this.inMulti);
+    if (mode === 'playing') {
+      menu?.show('none');
+    } else {
+      input.unlockPointer();
+      audio.setPaused(true);
+      menu?.show(mode === 'menu' ? 'main' : 'pause');
+    }
+  }
+
+  /** Leave the multiplayer game and the room; `endMultiplayer` then cleans the world. */
+  private leaveMultiplayer(): void {
+    const rooms = this.session?.rooms;
+    if (rooms) rooms.leave();
+    else this.endMultiplayer();
+  }
+
+  /** The multiplayer game is over for this player (left the room or the room is gone): clean the world. */
+  private endMultiplayer(): void {
+    const session = this.session;
+    if (!this.multi && !this.inMulti) return;
+    const wasInside = this.inMulti;
+    this.multi = null;
+    this.inMulti = false;
+    if (session) {
+      session.remote.setPlayers([]);
+      session.game?.anomalies.reset();
+      session.game?.restart();
+    }
+    if (wasInside) this.setMode('menu');
+  }
+
+  get isRunning(): boolean {
+    return this.loop.isRunning;
+  }
+
+  start(): void {
+    this.loop.start();
+  }
+
+  dispose(): void {
+    this.loop.stop();
+    if (this.session) {
+      const { player, environment, input, physics, hint, debug, game, audio, menu, remote, mpHud } = this.session;
+      menu?.dispose();
+      mpHud?.dispose();
+      remote.dispose();
+      game?.dispose();
+      audio.dispose();
+      input.dispose();
+      debug.dispose();
+      player.dispose();
+      environment.dispose();
+      physics.dispose();
+      hint.remove();
+      this.session = null;
+    }
+    this.sceneManager.dispose();
+    this.renderer.dispose();
+  }
+
+  private update(time: Time): void {
+    const session = this.session;
+    if (!session) {
+      return;
+    }
+    const { physics, player, cameraController, input, hint, debug, environment, game, audio, remote, mpHud } = session;
+
+    environment.update?.(time.elapsed);
+
+    remote.tick(time.delta);
+    if (this.mode !== 'playing') {
+      // Menu or pause: the world is frozen (no input, physics, round logic or sound updates).
+      input.endFrame();
+      hint.style.opacity = '0';
+      return;
+    }
+    if (game && input.wasPressed('pause')) {
+      this.setMode('paused');
+      input.endFrame();
+      return;
+    }
+
+    const look = input.consumeLookDelta();
+    cameraController.look(look.x, look.y);
+
+    physics.step(time.delta, (dt) => player.fixedUpdate(dt, input, cameraController.yaw));
+    player.interpolate(physics.alpha);
+    player.animate(time.delta);
+    cameraController.update(time.delta, player.renderPosition, player.collider);
+
+    if (input.wasPressed('toggleDebug')) {
+      debug.toggle();
+    }
+    const info = this.renderer.info;
+    debug.update({
+      frameDeltaSeconds: time.delta,
+      playerPosition: player.position,
+      playerSpeed: player.horizontalSpeed,
+      playerGrounded: player.isGrounded,
+      cameraYaw: cameraController.yaw,
+      cameraPitch: cameraController.pitch,
+      cameraDistance: cameraController.currentDistance,
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      pointerLocked: input.pointerLocked,
+      areaName: environment.areaNameAt?.(player.position.x, player.position.z) ?? null,
+    });
+
+    audio.setListener(player.renderPosition.x, player.renderPosition.y + 1.6, player.renderPosition.z, cameraController.yaw);
+    audio.update(time.delta);
+    if (this.inMulti && this.multi) {
+      this.multi.update(time.delta, {
+        decideAnomaly: input.wasPressed('decideAnomaly'),
+        decideNormal: input.wasPressed('decideNormal'),
+        confirm: input.wasPressed('confirm'),
+      });
+      if (this.inMulti) mpHud?.update(this.multi.view());
+    } else {
+      game?.update(input);
+    }
+
+    hint.style.opacity = input.pointerLocked ? '0' : '1';
+    input.endFrame();
+  }
+}
+
+function safeStorage(): KeyValueStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Optional QA overrides: ?seed=, ?rounds=, ?lives=, ?chance= (0-1). Invalid values are ignored. */
+function rulesFromUrl(params: URLSearchParams): GameRules {
+  const rules: GameRules = { ...DEFAULT_RULES };
+  const number = (key: string): number | null => {
+    const raw = params.get(key);
+    if (raw === null || raw.trim() === '') return null;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : null;
+  };
+  const seed = number('seed');
+  const rounds = number('rounds');
+  const lives = number('lives');
+  const chance = number('chance');
+  if (seed !== null && seed > 0) rules.seed = Math.floor(seed);
+  if (rounds !== null) rules.totalRounds = rounds;
+  if (lives !== null) rules.startingLives = lives;
+  if (chance !== null) rules.anomalyChance = chance;
+  return validateRules(rules).length === 0 ? rules : { ...DEFAULT_RULES, seed: rules.seed };
+}

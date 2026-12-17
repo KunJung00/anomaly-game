@@ -1,0 +1,65 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>character verify</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<style>body{margin:0;background:#2a2d31}canvas{display:block}</style>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const q = new URLSearchParams(location.search);
+const file = q.get('file');
+const W = 420, H = 640;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3a3e44);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 4, 3); scene.add(sun);
+const back = new THREE.DirectionalLight(0xaabbff, 0.8); back.position.set(-2, 2, -3); scene.add(back);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 50);
+
+const gltf = await new GLTFLoader().loadAsync(`/assets/characters/${file}.glb`);
+const model = gltf.scene; scene.add(model);
+const mixer = new THREE.AnimationMixer(model);
+
+// ---- checks ----
+const box = new THREE.Box3().setFromObject(model);
+const skinned = []; model.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+const tex = skinned[0].material.map;
+let tris = 0; const meshInfo = skinned.map((m) => { const t = m.geometry.attributes.position.count / 3; tris += t; return { name: m.name, tris: t, bones: m.skeleton.bones.length }; });
+// front check: the eyes/nose are at +Z, so the head's max-z vertices must be above the shoulders
+const head = skinned.find((m) => m.name === 'Body');
+window.__checks = {
+  height: +(box.max.y - box.min.y).toFixed(3), minY: +box.min.y.toFixed(3), maxY: +box.max.y.toFixed(3),
+  width: +(box.max.x - box.min.x).toFixed(3), depthMinZ: +box.min.z.toFixed(3), depthMaxZ: +box.max.z.toFixed(3),
+  meshes: meshInfo, tris,
+  texture: tex ? { w: tex.image.width, h: tex.image.height } : null,
+  material: { type: skinned[0].material.type, roughness: skinned[0].material.roughness, metalness: skinned[0].material.metalness },
+  animations: gltf.animations.map((a) => ({ name: a.name, duration: a.duration, tracks: a.tracks.length })),
+  boneCount: skinned[0].skeleton.bones.length, boneNames: skinned[0].skeleton.bones.map((b) => b.name),
+  uvInRange: skinned.every((m) => { const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) if (uv.getX(i) < 0 || uv.getX(i) > 1 || uv.getY(i) < 0 || uv.getY(i) > 1) return false; return true; }),
+  headFrontZ: null,
+};
+const hp = head.geometry.attributes.position; let fz = -9; for (let i = 0; i < hp.count; i++) if (hp.getY(i) > 1.55) fz = Math.max(fz, hp.getZ(i)); window.__checks.headFrontZ = +fz.toFixed(3);
+
+function shoot(view, clip, time) {
+  mixer.stopAllAction();
+  if (clip) { const a = mixer.clipAction(gltf.animations.find((x) => x.name === clip)); a.play(); mixer.setTime(time); }
+  else { mixer.setTime(0); model.traverse((o) => { if (o.isBone) { /* rest pose: stop resets? */ } }); }
+  const d = 6.2, y = 0.92;
+  const ang = { front: 0, side: Math.PI / 2, back: Math.PI, three: Math.PI / 4 }[view];
+  camera.position.set(Math.sin(ang) * d, y + 0.25, Math.cos(ang) * d);
+  camera.lookAt(0, y, 0);
+  renderer.render(scene, camera);
+}
+window.__shoot = (view, clip, time) => { shoot(view, clip, time); return renderer.domElement.toDataURL('image/png'); };
+window.__close = (view, y, d, x = 0) => {
+  mixer.stopAllAction(); mixer.setTime(0);
+  const ang = { front: 0, side: Math.PI / 2, three: Math.PI / 4 }[view];
+  camera.position.set(x + Math.sin(ang) * d, y + 0.05, Math.cos(ang) * d); camera.lookAt(x, y, 0);
+  renderer.render(scene, camera); return renderer.domElement.toDataURL('image/png');
+};
+window.__ready = true;
+</script></body></html>

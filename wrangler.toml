@@ -1,0 +1,17 @@
+name = "anomaly-game"
+main = "server/worker.ts"
+compatibility_date = "2026-12-01"
+
+# The built game (npm run build -> dist/) is served by the same Worker.
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/ws/*"]
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "RoomDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDurableObject"]

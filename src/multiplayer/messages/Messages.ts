@@ -1,0 +1,178 @@
+/**
+ * Network messages (JSON over WebSocket) shared by the client and the server.
+ * Pure data and validation: no DOM, no three.js, no Cloudflare APIs.
+ */
+
+export const PROTOCOL_VERSION = 1;
+export const MAX_MESSAGE_BYTES = 2048;
+export const MAX_PLAYERS = 4;
+export const MIN_PLAYERS_TO_START = 2;
+export const MAX_NAME_LENGTH = 16;
+
+export type Choice = 'anomaly' | 'normal';
+
+export type ClientMessage =
+  | { v: 1; type: 'hello'; sessionToken: string }
+  | { v: 1; type: 'ready'; ready: boolean }
+  | { v: 1; type: 'start' }
+  | { v: 1; type: 'move'; seq: number; x: number; y: number; z: number; yaw: number }
+  | { v: 1; type: 'decide'; roundId: number; choice: Choice }
+  | { v: 1; type: 'continue'; roundId: number }
+  | { v: 1; type: 'anomalyFailed'; roundId: number }
+  | { v: 1; type: 'ping'; t: number };
+
+export type ClientMessageType = ClientMessage['type'];
+
+/** A client message without the version field (the sender adds it). */
+export type ClientPayload = ClientMessage extends infer M ? (M extends ClientMessage ? Omit<M, 'v'> : never) : never;
+
+export interface LobbyPlayer {
+  id: string;
+  name: string;
+  ready: boolean;
+  connected: boolean;
+  host: boolean;
+  /** Character id from CharacterCatalog (the server replaces unknown ids with the default). */
+  character: string;
+}
+
+/**
+ * One anomaly the client must apply to its own copy of the map (the client runs the same
+ * `AnomalyManager.activate`). The patch depends on the prop layout, which only the client has,
+ * so the server sends the anomaly id with the target. See MULTIPLAYER_SPECIFICATION.md section 8.
+ */
+export interface WorldChange {
+  kind: 'anomaly';
+  anomalyId: string;
+  targetId: string;
+}
+
+export interface RoundStartMessage {
+  v: 1;
+  type: 'roundStart';
+  roundId: number;
+  roundNumber: number;
+  /** Increases when the server replaces the round's anomaly (clients could not apply it). */
+  revision: number;
+  /** Empty array in rounds without an anomaly: the shape is identical either way. */
+  world: WorldChange[];
+}
+
+export type ServerMessage =
+  | { v: 1; type: 'welcome'; playerId: string; roomCode: string; mapId: string; phase: string; players: LobbyPlayer[]; totalRounds: number; startingLives: number }
+  | { v: 1; type: 'lobby'; players: LobbyPlayer[] }
+  | RoundStartMessage
+  | { v: 1; type: 'players'; positions: Array<{ id: string; x: number; y: number; z: number; yaw: number }> }
+  | { v: 1; type: 'decisionProgress'; roundId: number; decided: string[] }
+  | { v: 1; type: 'feedback'; roundId: number; correct: boolean; anomalyId: string | null; anomalyName: string | null; lives: number; progress: number; correctVotes: number; voters: number }
+  | { v: 1; type: 'finished'; result: 'won' | 'lost' | 'abandoned'; progress: number; lives: number }
+  | { v: 1; type: 'correct'; seq: number; x: number; y: number; z: number }
+  | { v: 1; type: 'pong'; t: number }
+  | { v: 1; type: 'error'; code: ErrorCode; message: string };
+
+export type ErrorCode =
+  | 'badMessage'
+  | 'badState'
+  | 'notHost'
+  | 'notReady'
+  | 'roomFull'
+  | 'roomNotFound'
+  | 'gameStarted'
+  | 'rateLimited'
+  | 'unauthorized';
+
+export type ParseResult = { ok: true; message: ClientMessage } | { ok: false; error: string };
+
+const SESSION_TOKEN = /^[A-Za-z0-9_-]{16,64}$/;
+/** Largest coordinate accepted before the map-specific bounds check (done by the room). */
+const COORD_LIMIT = 10000;
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1_000_000;
+}
+
+function fail(error: string): ParseResult {
+  return { ok: false, error };
+}
+
+/** Validate one incoming client message (already JSON-parsed or still a string). */
+export function parseClientMessage(raw: unknown): ParseResult {
+  let data: unknown = raw;
+  if (typeof raw === 'string') {
+    if (new TextEncoder().encode(raw).length > MAX_MESSAGE_BYTES) return fail('message too large');
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      return fail('invalid JSON');
+    }
+  }
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) return fail('message must be an object');
+  const m = data as Record<string, unknown>;
+  if (m.v !== PROTOCOL_VERSION) return fail('unsupported protocol version');
+  switch (m.type) {
+    case 'hello':
+      if (typeof m.sessionToken !== 'string' || !SESSION_TOKEN.test(m.sessionToken)) return fail('bad session token');
+      return { ok: true, message: { v: 1, type: 'hello', sessionToken: m.sessionToken } };
+    case 'ready':
+      if (typeof m.ready !== 'boolean') return fail('ready must be boolean');
+      return { ok: true, message: { v: 1, type: 'ready', ready: m.ready } };
+    case 'start':
+      return { ok: true, message: { v: 1, type: 'start' } };
+    case 'move':
+      if (!isId(m.seq)) return fail('bad seq');
+      for (const key of ['x', 'y', 'z', 'yaw'] as const) {
+        const value = m[key];
+        if (!isFiniteNumber(value) || Math.abs(value) > COORD_LIMIT) return fail(`bad ${key}`);
+      }
+      return { ok: true, message: { v: 1, type: 'move', seq: m.seq, x: m.x as number, y: m.y as number, z: m.z as number, yaw: m.yaw as number } };
+    case 'decide':
+      if (!isId(m.roundId)) return fail('bad roundId');
+      if (m.choice !== 'anomaly' && m.choice !== 'normal') return fail('bad choice');
+      return { ok: true, message: { v: 1, type: 'decide', roundId: m.roundId, choice: m.choice } };
+    case 'continue':
+      if (!isId(m.roundId)) return fail('bad roundId');
+      return { ok: true, message: { v: 1, type: 'continue', roundId: m.roundId } };
+    case 'anomalyFailed':
+      if (!isId(m.roundId)) return fail('bad roundId');
+      return { ok: true, message: { v: 1, type: 'anomalyFailed', roundId: m.roundId } };
+    case 'ping':
+      if (!isFiniteNumber(m.t)) return fail('bad t');
+      return { ok: true, message: { v: 1, type: 'ping', t: m.t } };
+    default:
+      return fail('unknown message type');
+  }
+}
+
+/** Display names: no control characters, collapsed spaces, 1-16 characters. Returns null if nothing is left. */
+export function sanitizeName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e]/g, '').replace(/\s+/g, ' ').trim();
+  const limited = Array.from(cleaned).slice(0, MAX_NAME_LENGTH).join('').trim();
+  return limited.length > 0 ? limited : null;
+}
+
+/** Unambiguous letters and digits (no 0, O, 1, I, L). */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;
+
+export function generateRoomCode(random: () => number): string {
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+    code += ROOM_CODE_ALPHABET[Math.floor(random() * ROOM_CODE_ALPHABET.length)];
+  }
+  return code;
+}
+
+/** Normalise user input (case, spaces) and return the code, or null if it is not a valid code. */
+export function normalizeRoomCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const code = raw.replace(/\s+/g, '').toUpperCase();
+  if (code.length !== ROOM_CODE_LENGTH) return null;
+  for (const ch of code) if (!ROOM_CODE_ALPHABET.includes(ch)) return null;
+  return code;
+}

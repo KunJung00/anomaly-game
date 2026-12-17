@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>character build</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { buildCharacter } from './generator.js';
+import { SPECS } from './specs.js';
+
+const id = new URLSearchParams(location.search).get('id');
+window.__done = false;
+try {
+  const spec = SPECS[id];
+  const c = buildCharacter(THREE, BGU, spec);
+  const exporter = new GLTFExporter();
+  const glb = await exporter.parseAsync(c.root, { binary: true, animations: c.clips, onlyVisible: false });
+  const bytes = new Uint8Array(glb);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  window.__glb = btoa(bin);
+  window.__file = spec.file;
+  window.__info = { palette: c.palette.length, meshes: c.meshes.map((m) => ({ name: m.name, tris: m.geometry.attributes.position.count / 3 })), clips: c.clips.map((k) => ({ name: k.name, duration: k.duration, tracks: k.tracks.length })) };
+} catch (e) {
+  window.__error = String(e && e.stack || e);
+}
+window.__done = true;
+</script></body></html>
