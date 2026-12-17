@@ -129,6 +129,7 @@ export const th: Record<TranslationKey, string> = {
   'hud.reachGate': 'ไปที่ประตูทางออกเพื่อตัดสินใจ',
   'hud.correct': 'ถูกต้อง',
   'hud.wrong': 'ผิด',
+  'hud.revealAlt': 'ภาพของสิ่งผิดปกติ',
   'hud.hadAnomaly': 'มีสิ่งผิดปกติ: {name}',
   'hud.noAnomaly': 'รอบนี้ไม่มีสิ่งผิดปกติ',
   'hud.unknown': 'ไม่ทราบ',

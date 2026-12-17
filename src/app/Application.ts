@@ -22,6 +22,7 @@ import { browserRoomDeps, RoomClient } from '../multiplayer/RoomClient';
 import { MultiplayerSession } from '../multiplayer/MultiplayerSession';
 import { RemotePlayers } from '../multiplayer/RemotePlayers';
 import { GameHud } from '../ui/GameHud';
+import { makeRevealShot } from '../ui/RevealShot';
 import { MenuSystem } from '../ui/MenuSystem';
 import { QUALITY_PIXEL_RATIO, SettingsStore } from '../ui/Settings';
 import type { KeyValueStorage, Settings } from '../ui/Settings';
@@ -74,6 +75,7 @@ type Mode = 'menu' | 'playing' | 'paused';
 export class Application {
   private readonly root: HTMLElement;
   private readonly renderer: Renderer;
+  private revealShot: ((anomalyId: string) => string | null) | null = null;
   private readonly sceneManager: SceneManager;
   private readonly camera: PerspectiveCamera;
   private readonly loop: GameLoop;
@@ -138,6 +140,9 @@ export class Application {
         },
         playerPosition: () => player.position,
       }, audio);
+      const revealShot = makeRevealShot(this.renderer, this.sceneManager.scene, (id) => environment.props.positionOf(id));
+      game.setRevealProvider(revealShot);
+      this.revealShot = revealShot;
       for (const emitter of STATION_AMBIENCE) {
         audio.startCue(emitter.key, emitter.cue, emitter.position);
       }
@@ -290,6 +295,7 @@ export class Application {
       const controller = game;
       const roomClient = rooms;
       mpHud = new GameHud(this.root);
+      if (this.revealShot) mpHud.setRevealProvider(this.revealShot);
       mpHud.setVisible(false);
       roomClient.onServerMessage = (m) => {
         if (m.type === 'roundStart' && !this.multi) {

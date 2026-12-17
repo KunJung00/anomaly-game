@@ -76,6 +76,11 @@ export class GameController {
     this.refreshHud();
   }
 
+  /** Lets the result panel show a picture of the anomaly. */
+  setRevealProvider(provider: ((anomalyId: string) => string | null) | null): void {
+    this.hud.setRevealProvider(provider);
+  }
+
   setHudVisible(visible: boolean): void {
     this.hud.setVisible(visible);
   }

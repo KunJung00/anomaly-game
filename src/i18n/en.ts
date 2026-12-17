@@ -136,6 +136,7 @@ export const en = {
   'hud.reachGate': 'Reach the Exit Gate to decide',
   'hud.correct': 'Correct',
   'hud.wrong': 'Wrong',
+  'hud.revealAlt': 'Picture of the anomaly',
   'hud.hadAnomaly': 'There was an anomaly: {name}',
   'hud.noAnomaly': 'There was no anomaly this round.',
   'hud.unknown': 'unknown',

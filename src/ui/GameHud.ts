@@ -28,6 +28,9 @@ export class GameHud {
   private readonly panel = document.createElement('div');
   private readonly crosshair = document.createElement('div');
   private readonly players = document.createElement('div');
+  private revealProvider: ((anomalyId: string) => string | null) | null = null;
+  private revealKey = '';
+  private revealImage: string | null = null;
 
   constructor(parent: HTMLElement) {
     this.root.className = 'game-hud';
@@ -40,6 +43,28 @@ export class GameHud {
     this.players.textContent = t('hud.playersYou');
     this.root.append(this.crosshair, this.players, this.status, this.objective, this.prompt, this.panel);
     parent.appendChild(this.root);
+  }
+
+  /** Gives the HUD a way to take a picture of an anomaly for the result panel. */
+  setRevealProvider(provider: ((anomalyId: string) => string | null) | null): void {
+    this.revealProvider = provider;
+    this.revealKey = '';
+  }
+
+  /** The picture is taken once per result (the panel is redrawn every frame). */
+  private reveal(f: Feedback, round: number): HTMLElement | null {
+    if (!f.hadAnomaly || !f.anomalyId || !this.revealProvider) return null;
+    const key = `${round}:${f.anomalyId}`;
+    if (key !== this.revealKey) {
+      this.revealKey = key;
+      this.revealImage = this.revealProvider(f.anomalyId);
+    }
+    if (!this.revealImage) return null;
+    const img = document.createElement('img');
+    img.className = 'reveal';
+    img.src = this.revealImage;
+    img.alt = t('hud.revealAlt');
+    return img;
   }
 
   update(view: HudView): void {
@@ -69,6 +94,7 @@ export class GameHud {
       this.panel.append(
         line(f.correct ? t('hud.correct') : t('hud.wrong'), 'title'),
         line(f.hadAnomaly ? t('hud.hadAnomaly', { name }) : t('hud.noAnomaly')),
+        ...optional(this.reveal(f, s.roundNumber)),
         line(consequenceText(f.consequence)),
         ...(view.resultNote ? [line(view.resultNote)] : []),
         line(view.continueHint ?? t('hud.continue'), 'small'),
@@ -82,6 +108,7 @@ export class GameHud {
         line(won ? t('hud.won') : t('hud.gameOver'), 'title'),
         line(f.correct ? t('hud.correct') : t('hud.wrong')),
         line(f.hadAnomaly ? t('hud.anomalyWas', { name }) : t('hud.noAnomalyLast')),
+        ...optional(this.reveal(f, s.roundNumber)),
         line(t('hud.roundsPlayed', { round: s.roundNumber, progress: s.progress, total: s.totalRounds })),
         line(view.finishedHint ?? t('hud.playAgain'), 'small'),
       );
@@ -98,6 +125,10 @@ export class GameHud {
   dispose(): void {
     this.root.remove();
   }
+}
+
+function optional(el: HTMLElement | null): HTMLElement[] {
+  return el ? [el] : [];
 }
 
 function line(text: string, cls = ''): HTMLElement {

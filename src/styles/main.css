@@ -231,3 +231,11 @@ body {
   font-size: 13px;
   color: #d8c68d;
 }
+
+.hud-panel .reveal {
+  display: block;
+  width: min(480px, 70vw);
+  height: auto;
+  margin: 12px auto 4px;
+  border: 2px solid #c4493a;
+}
