@@ -90,11 +90,37 @@ export interface ScareMessage {
   delayMs: number;
 }
 
+/**
+ * An ambient world event decided by the server (ghost, normal NPC or atmosphere; see src/ambient). It is presentation
+ * only and carries no anomaly data. Every client plays the same event from `seed` and the time since it started, so
+ * nothing is sent per frame. A player who joins late gets the events that are running with `elapsedMs` set, so they
+ * continue instead of starting over.
+ */
+export interface WorldEventMessage {
+  v: 1;
+  type: 'worldEvent';
+  roundId: number;
+  instanceId: number;
+  eventId: string;
+  /** Area where it happens, or null for station-wide atmosphere. */
+  areaId: string | null;
+  triggerPlayerId: string | null;
+  seed: number;
+  /** Milliseconds from receiving the message until the event starts (0 when it is already running). */
+  startInMs: number;
+  /** Milliseconds the event has already been playing (late join and reconnect). */
+  elapsedMs: number;
+  durationMs: number;
+  /** 0-999, shared by all clients: each client shows the event when this is below its own level's share. */
+  roll: number;
+}
+
 export type ServerMessage =
   | { v: 1; type: 'welcome'; playerId: string; roomCode: string; mapId: string; phase: string; players: LobbyPlayer[]; totalRounds: number; startingLives: number }
   | { v: 1; type: 'lobby'; players: LobbyPlayer[] }
   | RoundStartMessage
   | ScareMessage
+  | WorldEventMessage
   | { v: 1; type: 'players'; positions: Array<{ id: string; x: number; y: number; z: number; yaw: number }> }
   | { v: 1; type: 'decisionProgress'; roundId: number; decided: string[] }
   | { v: 1; type: 'feedback'; roundId: number; correct: boolean; anomalyId: string | null; anomalyName: string | null; lives: number; progress: number; correctVotes: number; voters: number }

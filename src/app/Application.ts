@@ -31,9 +31,7 @@ import { AtmosphereManager } from '../ambient/AtmosphereManager';
 import { NpcManager } from '../ambient/NpcManager';
 import { GhostManager } from '../ambient/GhostManager';
 import { AmbientCharacterModel, AmbientCharacterPool } from '../ambient/AmbientCharacterModel';
-import { NO_HINTS } from '../ambient/AmbientTypes';
-import type { AnomalyHints } from '../ambient/AmbientTypes';
-import { ANOMALY_DEFINITIONS } from '../anomalies/AnomalyDatabase';
+import { anomalyHints } from '../gameplay/AmbientHints';
 import { ScareDirector } from '../jumpscare/ScareDirector';
 import { ScareOverlay } from '../jumpscare/ScareOverlay';
 import { ScarePresenter } from '../jumpscare/ScarePresenter';
@@ -313,6 +311,9 @@ export class Application {
               totalRounds: () => roomClient.state.totalRounds,
               startingLives: () => roomClient.state.startingLives,
               onScare: (m) => void scares.onServerScare(m, this.scareContext(roomClient.state.playerId, player.position.x, player.position.z)),
+              onWorldEvent: (m) => {
+                if (this.mode === 'playing') ambient.onWorldEvent(m, this.scareContext(roomClient.state.playerId, player.position.x, player.position.z));
+              },
             },
             controller.anomalies,
             remote,
@@ -484,6 +485,7 @@ export class Application {
     if (input.wasPressed('decideAnomaly') || input.wasPressed('decideNormal') || input.wasPressed('confirm')) scares.noteDecisionKey();
     if (this.inMulti && this.multi) {
       scares.updateMulti(time.delta, this.scareContext(session.rooms?.state.playerId ?? null, player.position.x, player.position.z));
+      ambient.updateMulti(time.delta, this.scareContext(session.rooms?.state.playerId ?? null, player.position.x, player.position.z));
     } else if (game) {
       const state = game.rounds.publicState;
       scares.updateSingle(time.delta, {
@@ -556,16 +558,4 @@ function rulesFromUrl(params: URLSearchParams): GameRules {
 function ambientSeed(): number {
   const fixed = Number(new URLSearchParams(window.location.search).get('ambientSeed'));
   return Number.isFinite(fixed) && fixed !== 0 ? fixed >>> 0 : Math.floor(Math.random() * 0x100000000) >>> 0;
-}
-
-/** Facts about the active anomalies that an ambient event must not imitate. Read-only: no ids leave this function. */
-function anomalyHints(activeIds: readonly string[]): AnomalyHints {
-  if (activeIds.length === 0) return NO_HINTS;
-  const defs = ANOMALY_DEFINITIONS.filter((d) => activeIds.includes(d.id));
-  return {
-    mirrorActive: defs.some((d) => d.secondaryTags.includes('mirror')),
-    platformFigureActive: defs.some((d) => d.secondaryTags.includes('figure')),
-    electricalAreas: defs.filter((d) => d.secondaryTags.includes('electrical')).map((d) => d.areaId),
-    benchMissing: defs.some((d) => d.id === 'AN010'),
-  };
 }

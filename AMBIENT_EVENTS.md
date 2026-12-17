@@ -1,6 +1,6 @@
 # Ambient Events (ghosts, normal NPCs, atmosphere)
 
-Status: **Phases 0-4 done** (scheduler, event database, atmosphere events, the 12 characters and their loader, the 12 NPC events, the 8 ghost events) in singleplayer. Multiplayer sync is not built yet.
+Status: **Phases 0-5 done** (scheduler, event database, atmosphere events, the 12 characters and their loader, the 12 NPC events, the 8 ghost events, multiplayer sync).
 
 Ambient events are decoration only. They are never anomalies (`isAnomaly` is always `false`), and nothing in `src/ambient` imports the anomaly, round or scoring modules (a test checks this). They never change props, anomaly state, scores, the player or the camera.
 
@@ -52,3 +52,13 @@ Events per round, Normal: 1.12 (60 s round), 1.74 (120 s), 2.66 (240 s). Ghosts 
 ## Next phases
 
 5 multiplayer (server scheduler, `worldEvent` message), 6 polish and QA.
+
+## Multiplayer (Phase 5)
+
+- The room server (`RoomServer.tickAmbient`) runs one `EventScheduler` at level `high` while the room is exploring, and broadcasts a `worldEvent` message for each event (same fields for everyone: `roundId`, `instanceId`, `eventId`, `areaId`, `seed`, `startInMs`, `elapsedMs`, `durationMs`, `roll`). It uses the existing Durable Object and WebSocket; there is no second server.
+- Each client thins events with its own **Ambient Events** setting: it shows an event only if `roll < AMBIENT_MP_SHARE[level]` (off 0, low 1/3, normal 2/3, high all). Everyone who shows an event sees the same thing at the same time, because routes and sounds come from the shared `seed`.
+- Late joiners and reconnects get the events that are still running, with `elapsedMs`, so the figure is already part-way along its route.
+- No cancel message: clients cancel when the phase is not exploring, the round changes, the player is at the Exit Gate, or they have decided.
+- Ghosts and jump scares keep 20 s apart on the server too (`ghostNear` / `noteScare`).
+- Anomaly hints are read on the server only from `currentAnomalyId`; messages never contain an anomaly id or answer (tested).
+- Clients validate every message with `parseWorldEventMessage` (strict).

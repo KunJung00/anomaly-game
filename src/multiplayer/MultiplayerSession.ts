@@ -2,7 +2,7 @@ import type { AppliedChange } from '../anomalies/AnomalyManager';
 import type { HudView } from '../ui/GameHud';
 import { t } from '../i18n/I18n';
 import type { Feedback, PublicState } from '../gameplay/RoundManager';
-import type { ClientPayload, LobbyPlayer, ScareMessage, ServerMessage } from './messages/Messages';
+import type { ClientPayload, LobbyPlayer, ScareMessage, ServerMessage, WorldEventMessage } from './messages/Messages';
 
 /** What the session needs from the anomaly system (the real AnomalyManager fits). */
 export interface AnomalyApplier {
@@ -31,6 +31,8 @@ export interface SessionHooks {
   startingLives(): number;
   /** A jump scare message arrived (presentation only; optional). */
   onScare?(message: ScareMessage): void;
+  /** An ambient world event message arrived (presentation only; optional). */
+  onWorldEvent?(message: WorldEventMessage): void;
 }
 
 export interface SessionInput {
@@ -142,6 +144,9 @@ export class MultiplayerSession {
         break;
       case 'scare':
         this.hooks.onScare?.(m);
+        break;
+      case 'worldEvent':
+        this.hooks.onWorldEvent?.(m);
         break;
       default:
         break;

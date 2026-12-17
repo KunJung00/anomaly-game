@@ -70,6 +70,8 @@ export class EventScheduler {
   private history: string[] = [];
   private counts = new Map<string, number>();
   private cooldownUntil = new Map<string, number>();
+  /** Events that were started and may still be running (for late joiners). */
+  private live = new Map<number, { event: AmbientEvent; startGt: number }>();
   private types: ReadonlySet<AmbientEventType> = new Set<AmbientEventType>(['ghost', 'normal_npc', 'atmosphere']);
 
   constructor(options: AmbientSchedulerOptions) {
@@ -111,11 +113,27 @@ export class EventScheduler {
     this.arbiter.noteScare(this.gt);
   }
 
+  /**
+   * The events that are running now, with how far each has played, for a player who joins (or reconnects) late.
+   * `startInMs` is only set for an event whose lead time has not passed yet.
+   */
+  liveEvents(): Array<{ event: AmbientEvent; elapsedMs: number; startInMs: number }> {
+    const out: Array<{ event: AmbientEvent; elapsedMs: number; startInMs: number }> = [];
+    for (const r of this.arbiter.activeEvents) {
+      const l = this.live.get(r.instanceId);
+      if (!l) continue;
+      const sinceStart = this.gt - l.startGt;
+      out.push({ event: l.event, elapsedMs: Math.max(0, sinceStart), startInMs: Math.max(0, -sinceStart) });
+    }
+    return out;
+  }
+
   // ---- lifecycle ----
 
   /** A round begins exploring. Returns the instance ids that were still running (to cancel). */
   startRound(round: number, now: number): number[] {
     const cancelled = this.arbiter.clear();
+    this.live.clear();
     this.round = round;
     this.active = true;
     this.lastNow = now;
@@ -134,6 +152,7 @@ export class EventScheduler {
   endRound(): number[] {
     this.active = false;
     this.dueAt = Number.POSITIVE_INFINITY;
+    this.live.clear();
     return this.arbiter.clear();
   }
 
@@ -165,25 +184,26 @@ export class EventScheduler {
     this.cooldownUntil.set(def.eventId, startGt + def.cooldownMs);
     this.eventsThisRound++;
     if (def.eventType === 'ghost') this.ghostsThisRound++;
+    const ev: AmbientEvent = {
+      instanceId,
+      roundId: this.round,
+      eventId: def.eventId,
+      eventType: def.eventType,
+      areaId: pick.areaId,
+      triggerPlayerId: pick.triggerPlayerId,
+      seed: Math.floor(this.draw(PURPOSE_SEED) * 0x100000000) >>> 0,
+      startInMs: this.opts.leadMs,
+      durationMs: def.durationMs,
+    };
+    this.live.set(instanceId, { event: ev, startGt });
+    for (const id of [...this.live.keys()]) if (!this.arbiter.activeEvents.some((r) => r.instanceId === id)) this.live.delete(id);
     this.history.push(def.eventId);
     if (this.history.length > C.historyLength) this.history.shift();
     this.lastStartAt = startGt;
     const rate = params.rate;
     const nextGap = Math.max(C.minGapMs, between(this.draw(PURPOSE_GAP), C.gapMs[0], C.gapMs[1]) / rate);
     this.dueAt = this.gt + nextGap;
-    return [
-      {
-        instanceId,
-        roundId: this.round,
-        eventId: def.eventId,
-        eventType: def.eventType,
-        areaId: pick.areaId,
-        triggerPlayerId: pick.triggerPlayerId,
-        seed: Math.floor(this.draw(PURPOSE_SEED) * 0x100000000) >>> 0,
-        startInMs: this.opts.leadMs,
-        durationMs: def.durationMs,
-      },
-    ];
+    return [ev];
   }
 
   // ---- picking ----

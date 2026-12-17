@@ -8,6 +8,13 @@ export const AMBIENT_LEVEL_PARAMS: Record<AmbientLevel, { rate: number; ghostCap
   high: { rate: 1.5, ghostCap: 3, totalCap: 18 },
 };
 
+/**
+ * Multiplayer: the server schedules at the High rate and every client shows the share that matches its own level
+ * (an event is shown when its `roll`, 0-999, is below the number). Normal is 2/3 of High, which is the same rate as
+ * Normal in singleplayer (rate 1 against 1.5).
+ */
+export const AMBIENT_MP_SHARE: Record<AmbientLevel, number> = { off: 0, low: 333, normal: 667, high: 1000 };
+
 export const AMBIENT_CONFIG = {
   /** Nothing happens in the first part of a round. */
   graceMs: 30000,

@@ -65,14 +65,15 @@ export class NpcManager {
   }
 
   /** Start an event. Returns false for events this manager does not handle. */
-  start(event: AmbientEvent, profile: 'full' | 'reduced' = 'full'): boolean {
+  /** `elapsedMs`: how long the event has already been playing (a player who joins late continues it). */
+  start(event: AmbientEvent, profile: 'full' | 'reduced' = 'full', elapsedMs = 0): boolean {
     if (event.eventType !== this.eventType) return false;
     const plan = this.makePlan(event, profile);
     if (!plan) return false;
     const model = this.deps.pool.acquire(plan.characterId);
     model.object.visible = false;
     this.deps.root.add(model.object);
-    const entry: NpcActive = { event, plan, model, elapsed: 0, appliedClip: null, appliedOpacity: -1, cancel: null, props: null, mop: null };
+    const entry: NpcActive = { event, plan, model, elapsed: Math.max(0, elapsedMs), appliedClip: null, appliedOpacity: -1, cancel: null, props: null, mop: null };
     if (plan.cleaner) this.addCleanerProps(entry, plan.cleaner);
     this.running.push(entry);
     this.started++;

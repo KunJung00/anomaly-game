@@ -32,6 +32,7 @@ export class GhostManager extends NpcManager {
   }
 
   protected override onStart(a: NpcActive): void {
+    if (a.elapsed > 500) return; // joined late: the ghost is already there, no new appearance sound
     const first = a.plan.segs[0];
     if (first && this.sound) this.sound('AMB09', first.from.x, first.from.z, 0.3, 4);
   }

@@ -50,12 +50,12 @@ export class AtmosphereManager {
   }
 
   /** Start an event. Returns false for events this manager does not handle. */
-  start(event: AmbientEvent, profile: ScareProfile): boolean {
+  start(event: AmbientEvent, profile: ScareProfile, elapsedMs = 0): boolean {
     if (event.eventType !== 'atmosphere') return false;
     const plan = atmospherePlan(event.eventId, profile);
     if (!plan) return false;
     const areas = plan.lightStationWide ? STATION_AREAS.split('') : event.areaId ? [event.areaId] : [];
-    const entry: Active = { event, plan, elapsed: 0, areas, stop: null };
+    const entry: Active = { event, plan, elapsed: Math.max(0, elapsedMs), areas, stop: null };
     entry.stop = this.playSound(entry);
     this.running.push(entry);
     this.started++;
@@ -101,10 +101,10 @@ export class AtmosphereManager {
 
   private playSound(a: Active): (fadeMs: number) => void {
     const s = a.plan.sound;
-    return this.playBuffer(s.soundId, s.gain, this.position(a), s.refDistance, a.event.startInMs, a.event.seed) as (fadeMs: number) => void;
+    return this.playBuffer(s.soundId, s.gain, this.position(a), s.refDistance, a.event.startInMs, a.event.seed, a.elapsed / 1000) as (fadeMs: number) => void;
   }
 
-  private playBuffer(soundId: string, gainValue: number, pos: { x: number; z: number } | null, refDistance: number, startInMs: number, seed: number): (fadeMs?: number) => void {
+  private playBuffer(soundId: string, gainValue: number, pos: { x: number; z: number } | null, refDistance: number, startInMs: number, seed: number, offsetSec = 0): (fadeMs?: number) => void {
     const bus = this.deps.audio.effectsBus();
     if (!bus) return () => undefined;
     const { context, input } = bus;
@@ -143,7 +143,9 @@ export class AtmosphereManager {
     } else {
       gain.connect(input);
     }
-    source.start(context.currentTime + startInMs / 1000);
+    // a late joiner starts in the middle of the sound (nothing to play if it is already over)
+    if (offsetSec >= buffer.duration / source.playbackRate.value) return () => undefined;
+    source.start(context.currentTime + startInMs / 1000, offsetSec * source.playbackRate.value);
     return (fadeMs = 100) => {
       const now = context.currentTime;
       gain.gain.cancelScheduledValues(now);

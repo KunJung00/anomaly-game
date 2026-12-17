@@ -9,6 +9,10 @@ import { parseClientMessage } from './messages/Messages';
 import { SCARE_CONFIG } from '../jumpscare/ScareConfig';
 import { ScareScheduler } from '../jumpscare/ScareScheduler';
 import { mix } from '../jumpscare/ScareRandom';
+import { AMBIENT_CONFIG } from '../ambient/AmbientConfig';
+import { EventScheduler } from '../ambient/EventScheduler';
+import type { AmbientEvent } from '../ambient/AmbientTypes';
+import { anomalyHints } from '../gameplay/AmbientHints';
 
 /** One socket, as seen by the room server. The Durable Object wraps a real WebSocket in this. */
 export interface Connection {
@@ -95,6 +99,10 @@ export class RoomServer {
   private game: MultiplayerGame | null = null;
   /** Jump scare scheduling for the running game (server authoritative; lives and dies with the room, like all game state). */
   private scares: ScareScheduler | null = null;
+  /** Ambient events (ghosts, NPCs, atmosphere) for the running game: same rules as the scares (server decides, clients play). */
+  private ambient: EventScheduler | null = null;
+  /** The round the ambient scheduler is currently running. */
+  private ambientRound = -1;
   private readonly sockets = new Set<Socket>();
   private readonly poses = new Map<string, PlayerPose>();
   private finishedSentAt: number | null = null;
@@ -185,8 +193,51 @@ export class RoomServer {
     if (this.game) {
       const event = this.game.tick(now);
       if (event) this.afterGameChange(now);
+      this.tickAmbient(now);
       this.tickScares(now);
     }
+  }
+
+  /** Ask the ambient scheduler (once per tick) and tell everyone what it decided. */
+  private tickAmbient(now: number): void {
+    const game = this.game;
+    const ambient = this.ambient;
+    if (!game || !ambient || game.isFinished) return;
+    const exploring = game.state.phase === 'exploring';
+    if (exploring && this.ambientRound !== game.roundId) {
+      this.ambientRound = game.roundId;
+      ambient.startRound(game.roundId, now);
+    }
+    const decided = new Set(game.decided);
+    const players = this.room
+      .snapshot()
+      .filter((p) => p.connected)
+      .map((p) => {
+        const pose = this.poses.get(p.id);
+        return { id: p.id, areaId: pose ? (areaAt(pose.x, pose.z)?.id ?? null) : null, decided: decided.has(p.id) };
+      });
+    // The facts about the real anomaly stay on the server: the scheduler only learns which look-alikes to avoid.
+    const id = game.currentAnomalyId;
+    const events = ambient.tick(now, { exploring, players, hints: anomalyHints(id ? [id] : []) });
+    for (const e of events) this.broadcast(this.worldEventMessage(e, 0, e.startInMs));
+  }
+
+  private worldEventMessage(e: AmbientEvent, elapsedMs: number, startInMs: number): ServerMessage {
+    return {
+      v: 1,
+      type: 'worldEvent',
+      roundId: e.roundId,
+      instanceId: e.instanceId,
+      eventId: e.eventId,
+      areaId: e.areaId,
+      triggerPlayerId: e.triggerPlayerId,
+      seed: e.seed,
+      startInMs,
+      elapsedMs: Math.min(Math.round(elapsedMs), e.durationMs),
+      durationMs: e.durationMs,
+      // an independent number from the event seed, so which events a player skips does not depend on what they look like
+      roll: mix(e.seed, e.instanceId, 0x726f6c6c) % 1000,
+    };
   }
 
   /** Ask the scare scheduler (once per tick) and tell everyone what it decided. */
@@ -211,6 +262,9 @@ export class RoomServer {
       });
     const event = scares.tick({ exploring: game.state.phase === 'exploring', roundNumber: game.roundId, players }, now);
     if (!event) return;
+    // A ghost and a jump scare keep their distance: a scare that would land next to a ghost is dropped.
+    if (this.ambient?.ghostNear(AMBIENT_CONFIG.scareGapMs)) return;
+    this.ambient?.noteScare();
     this.broadcast({
       v: 1,
       type: 'scare',
@@ -337,6 +391,10 @@ export class RoomServer {
       return;
     }
     this.send(socket, game.roundStart());
+    // Ambient events that are running now: the player continues them where they are instead of missing or restarting them.
+    if (game.state.phase === 'exploring' && this.ambient) {
+      for (const l of this.ambient.liveEvents()) this.send(socket, this.worldEventMessage(l.event, l.elapsedMs, l.startInMs));
+    }
     if (game.state.phase === 'feedback' && game.feedback) this.send(socket, this.feedbackMessage(game));
     else this.send(socket, { v: 1, type: 'decisionProgress', roundId: game.roundId, decided: game.decided });
   }
@@ -367,6 +425,9 @@ export class RoomServer {
         // The scare stream has its own seed: it never reads or advances the anomaly random numbers.
         // The server schedules at the High rate; each client then shows the share that matches its own level.
         this.scares = new ScareScheduler({ seed: mix(gameSeed, 0x5ca2e5ca), level: 'high', maxTier: 3, leadMs: SCARE_CONFIG.mpLeadMs });
+        // Ambient events have their own seed too. Scheduled at the High rate; each client shows the share of its own level.
+        this.ambient = new EventScheduler({ seed: mix(gameSeed, 0xa3b1e0), level: 'high', leadMs: AMBIENT_CONFIG.mpLeadMs });
+        this.ambientRound = -1;
         this.resetPoses(now);
         this.broadcastLobby();
         this.broadcast(this.game.roundStart());
