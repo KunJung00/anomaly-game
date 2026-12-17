@@ -33,6 +33,11 @@ export class AbandonedStation implements GameMap {
     return areaAt(x, z)?.name ?? null;
   }
 
+  /** Paint the text on signs, screens and posters again in the current language. */
+  refreshLanguage(): void {
+    this.props.refreshFaceTextures();
+  }
+
   update(elapsedSeconds: number): void {
     this.lighting.update(elapsedSeconds);
   }

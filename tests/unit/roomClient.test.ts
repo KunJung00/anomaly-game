@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_RECONNECT_ATTEMPTS, NetworkClient, RECONNECT_DELAYS_MS } from '../../src/multiplayer/NetworkClient';
 import type { NetworkDeps, SocketLike } from '../../src/multiplayer/NetworkClient';
 import { RoomClient } from '../../src/multiplayer/RoomClient';
+import { setLanguage } from '../../src/i18n/I18n';
 import type { RoomClientDeps } from '../../src/multiplayer/RoomClient';
 import type { LobbyPlayer, ServerMessage } from '../../src/multiplayer/messages/Messages';
 
@@ -232,6 +233,24 @@ describe('RoomClient', () => {
     const down = new RoomClient({ ...({} as RoomClientDeps), network: env.deps, store: null, socketUrl: () => '', fetchJson: async () => { throw new Error('offline'); } });
     await down.createRoom('Ann');
     expect(down.state).toMatchObject({ stage: 'none', error: 'Could not reach the game server.' });
+  });
+
+  it('shows the errors in Thai when the language is Thai', async () => {
+    const env = new Env();
+    setLanguage('th');
+    try {
+      const full = makeRoomClient(env, () => ({ status: 409, body: { code: 'roomFull' } }));
+      await full.joinRoom('ABCD', 'Bo');
+      expect(full.state.error).toBe('ห้องเต็มแล้ว');
+      const bad = makeRoomClient(env, () => OK('X'));
+      await bad.joinRoom('abc', 'Bo');
+      expect(bad.state.error).toBe('ไม่พบห้องที่มีรหัสนี้');
+      const down = new RoomClient({ ...({} as RoomClientDeps), network: env.deps, store: null, socketUrl: () => '', fetchJson: async () => { throw new Error('offline'); } });
+      await down.createRoom('Ann');
+      expect(down.state.error).toBe('เชื่อมต่อเซิร์ฟเวอร์เกมไม่ได้');
+    } finally {
+      setLanguage('en');
+    }
   });
 
   it('start is enabled only for the host with 2+ players all ready', async () => {

@@ -1,3 +1,4 @@
+import { getLanguage, setLanguage, t } from '../i18n/I18n';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { GameLoop } from '../core/GameLoop';
 import type { Time } from '../core/Time';
@@ -100,7 +101,7 @@ export class Application {
     const cameraController = new CameraController(this.camera, physics);
     const hint = document.createElement('div');
     hint.className = 'hint';
-    hint.textContent = 'Click to capture mouse  ·  WASD move  ·  Shift sprint  ·  Esc release';
+    hint.textContent = t('hint.capture');
 
     if (environment.atmosphere) {
       this.sceneManager.setAtmosphere(environment.atmosphere);
@@ -134,12 +135,21 @@ export class Application {
       }
     }
     const settings = new SettingsStore(safeStorage());
+    /** Language the 3D signs were painted in (the map is built before the settings are read). */
+    let paintedLanguage = getLanguage();
     const applySettings = (s: Settings): void => {
       audio.setMasterVolume(s.masterVolume);
       audio.setSfxVolume(s.sfxVolume);
       cameraController.sensitivityScale = s.mouseSensitivity;
       this.renderer.setResolution(QUALITY_PIXEL_RATIO[s.graphicsQuality], s.renderScale);
       player.model.setCharacter(s.character);
+      setLanguage(s.language);
+      if (s.language !== paintedLanguage) {
+        paintedLanguage = s.language;
+        environment.refreshLanguage?.();
+      }
+      hint.textContent = t('hint.capture');
+      document.documentElement.lang = s.language;
     };
     applySettings(settings.value);
     settings.onChange(applySettings);

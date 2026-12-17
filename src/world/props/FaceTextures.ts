@@ -1,6 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three';
 
 import type { FaceContent } from './FaceContent';
+import { SCENE_FONT_FAMILY, sceneText } from '../../i18n/labels';
 
 export type { FaceContent };
 
@@ -21,10 +22,10 @@ function context(width: number, height: number): { canvas: HTMLCanvasElement; g:
 
 function fitText(g: CanvasRenderingContext2D, text: string, maxWidth: number, maxSize: number): void {
   let size = maxSize;
-  g.font = `bold ${size}px sans-serif`;
+  g.font = `bold ${size}px ${SCENE_FONT_FAMILY}`;
   while (g.measureText(text).width > maxWidth && size > 10) {
     size -= 2;
-    g.font = `bold ${size}px sans-serif`;
+    g.font = `bold ${size}px ${SCENE_FONT_FAMILY}`;
   }
 }
 
@@ -58,7 +59,8 @@ function drawSign(g: CanvasRenderingContext2D, w: number, h: number, c: Extract<
   const textW = w - arrowSpace - w * 0.08;
   const textX = c.arrow === 'left' ? arrowSpace + textW / 2 + w * 0.02 : textW / 2 + w * 0.04;
   const lineH = h / (c.lines.length + 0.6);
-  c.lines.forEach((line, i) => {
+  c.lines.forEach((raw, i) => {
+    const line = sceneText(raw);
     fitText(g, line, textW, lineH * 0.8);
     g.fillText(line, textX, h * 0.5 + (i - (c.lines.length - 1) / 2) * lineH);
   });
@@ -104,7 +106,7 @@ function drawClock(g: CanvasRenderingContext2D, w: number, h: number, c: Extract
   g.fill();
 }
 
-const POSTER_STYLES = [
+export const POSTER_STYLES = [
   { bg: '#d9c36a', fg: '#2a2a22', title: 'MIND THE GAP', sub: 'Stay behind the yellow line' },
   { bg: '#7a9aa6', fg: '#101a1e', title: 'LOST & FOUND', sub: 'Ask at the ticket office' },
   { bg: '#b25a4a', fg: '#fff2e0', title: 'NO SMOKING', sub: 'Fine applies in all areas' },
@@ -113,6 +115,8 @@ const POSTER_STYLES = [
 
 function drawPoster(g: CanvasRenderingContext2D, w: number, h: number, c: Extract<FaceContent, { kind: 'poster' }>): void {
   const s = POSTER_STYLES[c.variant];
+  const title = sceneText(s.title);
+  const sub = sceneText(s.sub);
   g.fillStyle = s.bg;
   g.fillRect(0, 0, w, h);
   g.fillStyle = s.fg;
@@ -126,10 +130,10 @@ function drawPoster(g: CanvasRenderingContext2D, w: number, h: number, c: Extrac
   g.globalAlpha = 1;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  fitText(g, s.title, w * 0.84, h * 0.11);
-  g.fillText(s.title, w / 2, h * 0.2);
-  fitText(g, s.sub, w * 0.84, h * 0.05);
-  g.fillText(s.sub, w / 2, h * 0.9);
+  fitText(g, title, w * 0.84, h * 0.11);
+  g.fillText(title, w / 2, h * 0.2);
+  fitText(g, sub, w * 0.84, h * 0.05);
+  g.fillText(sub, w / 2, h * 0.9);
 }
 
 function drawScreen(g: CanvasRenderingContext2D, w: number, h: number, c: Extract<FaceContent, { kind: 'screen' }>): void {
@@ -140,7 +144,8 @@ function drawScreen(g: CanvasRenderingContext2D, w: number, h: number, c: Extrac
   g.textAlign = 'left';
   g.textBaseline = 'middle';
   const lineH = h / (c.lines.length + 0.5);
-  c.lines.forEach((line, i) => {
+  c.lines.forEach((raw, i) => {
+    const line = sceneText(raw);
     fitText(g, line, w * 0.9, lineH * 0.7);
     g.fillText(line, w * 0.05, lineH * (i + 0.75));
   });
@@ -152,10 +157,12 @@ function drawPriceBoard(g: CanvasRenderingContext2D, w: number, h: number, c: Ex
   g.fillStyle = '#e8e6da';
   g.textBaseline = 'middle';
   g.textAlign = 'center';
-  fitText(g, 'FARES', w * 0.8, h * 0.13);
-  g.fillText('FARES', w / 2, h * 0.11);
+  const heading = sceneText('FARES');
+  fitText(g, heading, w * 0.8, h * 0.13);
+  g.fillText(heading, w / 2, h * 0.11);
   const rowH = (h * 0.78) / c.rows.length;
-  c.rows.forEach(([label, price], i) => {
+  c.rows.forEach(([rawLabel, price], i) => {
+    const label = sceneText(rawLabel);
     const y = h * 0.22 + rowH * (i + 0.5);
     g.textAlign = 'left';
     fitText(g, label, w * 0.55, rowH * 0.5);
@@ -178,11 +185,12 @@ function drawWarning(g: CanvasRenderingContext2D, w: number, h: number, c: Extra
   g.fillStyle = '#1b1b1b';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = `bold ${h * 0.4}px sans-serif`;
+  g.font = `bold ${h * 0.4}px ${SCENE_FONT_FAMILY}`;
   g.fillText('!', w / 2, h * 0.5);
-  fitText(g, c.text, w * 0.94, h * 0.1);
+  const text = sceneText(c.text);
+  fitText(g, text, w * 0.94, h * 0.1);
   g.fillStyle = '#e8e6da';
-  g.fillText(c.text, w / 2, h * 0.9);
+  g.fillText(text, w / 2, h * 0.9);
 }
 
 /**

@@ -210,6 +210,8 @@ export class StationProps {
   private readonly faceGeometries = new Map<string, PlaneGeometry>();
   private readonly faceMaterials = new Map<string, MeshStandardMaterial>();
   private readonly textures: CanvasTexture[] = [];
+  /** What each face material shows, so its texture can be painted again when the language changes. */
+  private readonly faceSources = new Map<MeshStandardMaterial, { content: FaceContent; width: number; height: number }>();
   private readonly extraGeometries: BufferGeometry[] = [];
   private readonly extraMaterials: Material[] = [];
   private readonly decor: BufferGeometry[] = [];
@@ -468,8 +470,28 @@ export class StationProps {
               ...(face.transparent ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 } : {}),
             });
       this.faceMaterials.set(matKey, material);
+      this.faceSources.set(material, { content, width: face.width, height: face.height });
     }
     return material;
+  }
+
+  /** Paint every sign, screen and poster again (used after the language changes). */
+  refreshFaceTextures(): void {
+    this.faceSources.forEach((source, material) => {
+      const old = material.map;
+      const texture = createFaceTexture(source.content, source.width, source.height);
+      material.map = texture;
+      if (material.emissiveMap) material.emissiveMap = texture;
+      material.needsUpdate = true;
+      if (old) {
+        old.dispose();
+        const i = this.textures.indexOf(old as CanvasTexture);
+        if (i >= 0) this.textures[i] = texture;
+        else this.textures.push(texture);
+      } else {
+        this.textures.push(texture);
+      }
+    });
   }
 
   private faceMesh(face: FaceDef, content: FaceContent): Mesh {

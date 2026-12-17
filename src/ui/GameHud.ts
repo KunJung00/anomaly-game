@@ -1,4 +1,6 @@
 import type { Feedback, PublicState } from '../gameplay/RoundManager';
+import { t } from '../i18n/I18n';
+import { anomalyName } from '../i18n/labels';
 
 export interface HudView {
   state: PublicState;
@@ -35,7 +37,7 @@ export class GameHud {
     this.panel.className = 'hud-panel';
     this.crosshair.className = 'hud-crosshair';
     this.players.className = 'hud-players';
-    this.players.textContent = 'Players: You';
+    this.players.textContent = t('hud.playersYou');
     this.root.append(this.crosshair, this.players, this.status, this.objective, this.prompt, this.panel);
     parent.appendChild(this.root);
   }
@@ -43,17 +45,17 @@ export class GameHud {
   update(view: HudView): void {
     const s = view.state;
     const hearts = '♥'.repeat(Math.max(s.lives, 0));
-    this.status.textContent = `Round ${s.roundNumber}   Progress ${s.progress}/${s.totalRounds}   Lives ${hearts}`;
+    this.status.textContent = t('hud.status', { round: s.roundNumber, progress: s.progress, total: s.totalRounds, hearts });
     this.objective.textContent =
-      s.phase === 'exploring' ? 'Look for anything out of place. Decide at the Exit Gate.' : '';
+      s.phase === 'exploring' ? t('hud.objective') : '';
     if (view.note) this.objective.textContent += (this.objective.textContent ? '   ' : '') + view.note;
-    if (view.playersText !== undefined) this.players.textContent = view.playersText;
+    this.players.textContent = view.playersText ?? t('hud.playersYou');
 
     if (s.phase === 'exploring' && view.canDecide) {
-      this.prompt.textContent = '[1] Something is wrong     [2] Everything is normal';
+      this.prompt.textContent = t('hud.decide');
       this.prompt.style.opacity = '1';
     } else if (s.phase === 'exploring') {
-      this.prompt.textContent = 'Reach the Exit Gate to decide';
+      this.prompt.textContent = t('hud.reachGate');
       this.prompt.style.opacity = '0.6';
     } else {
       this.prompt.style.opacity = '0';
@@ -63,23 +65,25 @@ export class GameHud {
     if (s.phase === 'feedback' && f) {
       this.panel.className = `hud-panel show ${f.correct ? 'good' : 'bad'}`;
       this.panel.textContent = '';
+      const name = anomalyName(f.anomalyId) ?? view.revealedName ?? t('hud.unknown');
       this.panel.append(
-        line(f.correct ? 'Correct' : 'Wrong', 'title'),
-        line(f.hadAnomaly ? `There was an anomaly: ${view.revealedName ?? 'unknown'}` : 'There was no anomaly this round.'),
+        line(f.correct ? t('hud.correct') : t('hud.wrong'), 'title'),
+        line(f.hadAnomaly ? t('hud.hadAnomaly', { name }) : t('hud.noAnomaly')),
         line(consequenceText(f.consequence)),
         ...(view.resultNote ? [line(view.resultNote)] : []),
-        line(view.continueHint ?? 'Press Enter to continue', 'small'),
+        line(view.continueHint ?? t('hud.continue'), 'small'),
       );
     } else if (s.phase === 'finished' && f) {
       const won = s.sessionResult === 'won';
       this.panel.className = `hud-panel show ${won ? 'good' : 'bad'}`;
       this.panel.textContent = '';
+      const name = anomalyName(f.anomalyId) ?? view.revealedName ?? t('hud.unknown');
       this.panel.append(
-        line(won ? 'You made it out' : 'Game over', 'title'),
-        line(f.correct ? 'Correct' : 'Wrong'),
-        line(f.hadAnomaly ? `Anomaly was: ${view.revealedName ?? 'unknown'}` : 'There was no anomaly in the last round.'),
-        line(`Rounds played ${s.roundNumber}   Progress ${s.progress}/${s.totalRounds}`),
-        line(view.finishedHint ?? 'Press Enter to play again', 'small'),
+        line(won ? t('hud.won') : t('hud.gameOver'), 'title'),
+        line(f.correct ? t('hud.correct') : t('hud.wrong')),
+        line(f.hadAnomaly ? t('hud.anomalyWas', { name }) : t('hud.noAnomalyLast')),
+        line(t('hud.roundsPlayed', { round: s.roundNumber, progress: s.progress, total: s.totalRounds })),
+        line(view.finishedHint ?? t('hud.playAgain'), 'small'),
       );
     } else {
       this.panel.className = 'hud-panel';
@@ -106,12 +110,12 @@ function line(text: string, cls = ''): HTMLElement {
 function consequenceText(c: Feedback['consequence']): string {
   switch (c) {
     case 'lifeLost':
-      return 'You lose a life.';
+      return t('hud.lifeLost');
     case 'progressReset':
-      return 'Your progress is reset.';
+      return t('hud.progressReset');
     case 'gameEnded':
-      return 'The run ends.';
+      return t('hud.gameEnded');
     default:
-      return 'Progress +1.';
+      return t('hud.progressUp');
   }
 }

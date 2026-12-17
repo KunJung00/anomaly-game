@@ -52,7 +52,7 @@ npm test
 
 ## Controls
 
-On MAP_001 the game opens on the main menu: **Play -> Start Game** starts a singleplayer run and captures the mouse. W/A/S/D move, Shift sprints, mouse rotates the camera. **Esc** opens the pause menu (Resume, Settings, Quit to Main Menu). Settings (volumes, mouse sensitivity, graphics quality, render scale) are saved in the browser. The Multiplayer screen is a placeholder: nothing connects yet. On `?map=greybox` there is no menu; click the canvas to capture the mouse and Esc releases it.
+On MAP_001 the game opens on the main menu: **Play -> Start Game** starts a singleplayer run and captures the mouse. W/A/S/D move, Shift sprints, mouse rotates the camera. **Esc** opens the pause menu (Resume, Settings, Quit to Main Menu). Settings (volumes, mouse sensitivity, graphics quality, render scale, **language: English / ไทย**) are saved in the browser. The Multiplayer screen is a placeholder: nothing connects yet. On `?map=greybox` there is no menu; click the canvas to capture the mouse and Esc releases it.
 
 The default map is MAP_001 (Abandoned Underground Station). Open `/?map=greybox` to load the Phase 1 test room. F3 toggles the debug overlay.
 

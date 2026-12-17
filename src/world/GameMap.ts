@@ -17,5 +17,7 @@ export interface GameMap {
   areaNameAt?(x: number, z: number): string | null;
   /** Per-frame update for animated map content (flickering lights, etc.). */
   update?(elapsedSeconds: number): void;
+  /** Repaint text that is drawn on 3D objects after the language changed. */
+  refreshLanguage?(): void;
   dispose(): void;
 }

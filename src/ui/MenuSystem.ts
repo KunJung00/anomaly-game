@@ -1,7 +1,9 @@
 import type { RoomClient } from '../multiplayer/RoomClient';
 import type { Settings, SettingsStore } from './Settings';
 import { SETTING_LIMITS } from './Settings';
+import { LANGUAGES, sanitizeLanguage, t } from '../i18n/I18n';
 import { CHARACTERS } from '../player/CharacterCatalog';
+import { characterName } from '../i18n/labels';
 
 export type Screen = 'main' | 'play' | 'multiplayer' | 'settings' | 'credits' | 'pause' | 'none';
 
@@ -107,43 +109,43 @@ export class MenuSystem {
   }
 
   private back(panel: HTMLElement, to: Screen): void {
-    panel.appendChild(this.button('Back', () => this.show(to), 'secondary'));
+    panel.appendChild(this.button(t('menu.back'), () => this.show(to), 'secondary'));
   }
 
   private buildMain(panel: HTMLElement): void {
     const logo = el('div', 'menu-logo');
-    logo.append(el('div', 'logo-main', 'ANOMALY'), el('div', 'logo-sub', 'Abandoned Station'));
+    logo.append(el('div', 'logo-main', 'ANOMALY'), el('div', 'logo-sub', t('menu.logoSub')));
     panel.append(
       logo,
-      this.button('Play', () => this.show('play')),
-      this.button('Multiplayer', () => this.show('multiplayer')),
-      this.button('Settings', () => {
+      this.button(t('menu.play'), () => this.show('play')),
+      this.button(t('menu.multiplayer'), () => this.show('multiplayer')),
+      this.button(t('menu.settings'), () => {
         this.settingsReturn = 'main';
         this.show('settings');
       }),
-      this.button('Credits', () => this.show('credits')),
+      this.button(t('menu.credits'), () => this.show('credits')),
     );
-    panel.appendChild(el('div', 'menu-note', 'Logo is a text placeholder.'));
+    panel.appendChild(el('div', 'menu-note', t('menu.logoNote')));
   }
 
   private buildPlay(panel: HTMLElement): void {
-    this.title(panel, 'Play');
-    panel.appendChild(el('div', 'menu-label', 'Mode'));
-    panel.appendChild(this.button('Singleplayer', () => {}, 'selected'));
-    panel.appendChild(el('div', 'menu-label', 'Map'));
-    panel.appendChild(this.button('MAP_001 — Abandoned Station', () => {}, 'selected'));
-    panel.appendChild(el('div', 'menu-note', 'Only one map exists at the moment.'));
+    this.title(panel, t('play.title'));
+    panel.appendChild(el('div', 'menu-label', t('play.mode')));
+    panel.appendChild(this.button(t('play.singleplayer'), () => {}, 'selected'));
+    panel.appendChild(el('div', 'menu-label', t('play.map')));
+    panel.appendChild(this.button(t('play.map001'), () => {}, 'selected'));
+    panel.appendChild(el('div', 'menu-note', t('play.oneMap')));
     this.characterSelect(panel);
-    panel.appendChild(this.button('Start Game', () => this.actions.startGame(), 'primary'));
+    panel.appendChild(this.button(t('play.start'), () => this.actions.startGame(), 'primary'));
     this.back(panel, 'main');
   }
 
   /** Character picker (shared by the Play and Multiplayer screens). The choice is stored in the settings. */
   private characterSelect(panel: HTMLElement): void {
-    panel.appendChild(el('div', 'menu-label', 'Character'));
+    panel.appendChild(el('div', 'menu-label', t('play.character')));
     const select = el('select', 'menu-select');
     for (const c of CHARACTERS) {
-      const o = el('option', '', c.name);
+      const o = el('option', '', characterName(c.id));
       o.value = c.id;
       o.selected = this.settings.value.character === c.id;
       select.appendChild(o);
@@ -153,11 +155,11 @@ export class MenuSystem {
   }
 
   private buildMultiplayer(panel: HTMLElement): void {
-    this.title(panel, 'Multiplayer');
+    this.title(panel, t('mp.title'));
     const rooms = this.rooms;
     if (!rooms) {
-      panel.appendChild(el('div', 'menu-status offline', 'Connection: not available'));
-      panel.appendChild(el('div', 'menu-note', 'Online play is not available in this build.'));
+      panel.appendChild(el('div', 'menu-status offline', t('mp.notAvailable')));
+      panel.appendChild(el('div', 'menu-note', t('mp.notAvailableNote')));
       this.back(panel, 'main');
       return;
     }
@@ -168,19 +170,19 @@ export class MenuSystem {
     }
     const busy = st.stage === 'joining';
     if (st.error) panel.appendChild(el('div', 'menu-status offline', st.error));
-    panel.appendChild(el('div', 'menu-label', 'Your name'));
+    panel.appendChild(el('div', 'menu-label', t('mp.yourName')));
     const name = el('input', 'menu-input');
     name.type = 'text';
     name.maxLength = 16;
-    name.placeholder = 'Guest';
+    name.placeholder = t('mp.guest');
     name.value = this.draftName;
     name.addEventListener('input', () => (this.draftName = name.value));
     panel.appendChild(name);
     this.characterSelect(panel);
-    const create = this.button(busy ? 'Please wait...' : 'Create Room', () => void rooms.createRoom(this.draftName.trim() || 'Guest', this.settings.value.character));
+    const create = this.button(busy ? t('mp.wait') : t('mp.create'), () => void rooms.createRoom(this.draftName.trim() || t('mp.guest'), this.settings.value.character));
     create.disabled = busy;
     panel.appendChild(create);
-    panel.appendChild(el('div', 'menu-label', 'Room code'));
+    panel.appendChild(el('div', 'menu-label', t('mp.roomCode')));
     const code = el('input', 'menu-input');
     code.type = 'text';
     code.maxLength = 8;
@@ -188,7 +190,7 @@ export class MenuSystem {
     code.value = this.draftCode;
     code.addEventListener('input', () => (this.draftCode = code.value));
     panel.appendChild(code);
-    const join = this.button('Join Room', () => void rooms.joinRoom(this.draftCode, this.draftName.trim() || 'Guest', this.settings.value.character));
+    const join = this.button(t('mp.join'), () => void rooms.joinRoom(this.draftCode, this.draftName.trim() || t('mp.guest'), this.settings.value.character));
     join.disabled = busy;
     panel.appendChild(join);
     this.back(panel, 'main');
@@ -197,84 +199,84 @@ export class MenuSystem {
   private buildRoom(panel: HTMLElement, rooms: RoomClient): void {
     const st = rooms.state;
     const label: Record<string, string> = {
-      connected: 'Connection: connected',
-      connecting: 'Connection: connecting...',
-      reconnecting: 'Connection: reconnecting...',
-      disconnected: 'Connection: disconnected',
+      connected: t('mp.conn.connected'),
+      connecting: t('mp.conn.connecting'),
+      reconnecting: t('mp.conn.reconnecting'),
+      disconnected: t('mp.conn.disconnected'),
     };
     panel.appendChild(el('div', st.connection === 'connected' ? 'menu-status online' : 'menu-status offline', label[st.connection] ?? ''));
     if (st.error) panel.appendChild(el('div', 'menu-status offline', st.error));
-    panel.appendChild(el('div', 'menu-label', 'Room code'));
+    panel.appendChild(el('div', 'menu-label', t('mp.roomCode')));
     panel.appendChild(el('div', 'room-code', st.roomCode ?? ''));
-    panel.appendChild(el('div', 'menu-label', `Players (${st.players.length}/4)`));
+    panel.appendChild(el('div', 'menu-label', t('mp.players', { count: st.players.length })));
     const list = el('div', 'player-list');
     for (const p of st.players) {
       const row = el('div', p.id === st.playerId ? 'player-row me' : 'player-row');
-      const tags = [p.host ? 'host' : '', p.id === st.playerId ? 'you' : '', p.connected ? '' : 'disconnected'].filter(Boolean);
-      row.append(el('span', '', p.name + (tags.length ? ` (${tags.join(', ')})` : '')), el('span', p.ready ? 'ready-yes' : 'ready-no', p.ready ? 'Ready' : 'Not ready'));
+      const tags = [p.host ? t('mp.tag.host') : '', p.id === st.playerId ? t('mp.tag.you') : '', p.connected ? '' : t('mp.tag.disconnected')].filter(Boolean);
+      row.append(el('span', '', p.name + (tags.length ? ` (${tags.join(', ')})` : '')), el('span', p.ready ? 'ready-yes' : 'ready-no', p.ready ? t('mp.ready') : t('mp.notReady')));
       list.appendChild(row);
     }
     panel.appendChild(list);
     if (st.phase === 'lobby') {
       const me = st.players.find((p) => p.id === st.playerId);
       const connected = st.connection === 'connected';
-      const ready = this.button(me?.ready ? 'Not ready' : 'Ready', () => rooms.setReady(!me?.ready), me?.ready ? 'selected' : '');
+      const ready = this.button(me?.ready ? t('mp.notReady') : t('mp.ready'), () => rooms.setReady(!me?.ready), me?.ready ? 'selected' : '');
       ready.disabled = !connected || !me;
       panel.appendChild(ready);
-      const start = this.button('Start Game', () => rooms.start(), 'primary');
+      const start = this.button(t('mp.start'), () => rooms.start(), 'primary');
       start.disabled = !connected || !rooms.canStart;
       panel.appendChild(start);
       panel.appendChild(
-        el('div', 'menu-note', rooms.isHost ? 'You are the host. Start needs 2-4 players, all ready.' : 'Waiting for the host to start.'),
+        el('div', 'menu-note', rooms.isHost ? t('mp.hostNote') : t('mp.guestNote')),
       );
     } else if (st.phase === 'playing') {
-      panel.appendChild(el('div', 'menu-status online', 'The game has started.'));
-      panel.appendChild(this.button('Enter Game', () => this.actions.enterMultiplayer(), 'primary'));
+      panel.appendChild(el('div', 'menu-status online', t('mp.started')));
+      panel.appendChild(this.button(t('mp.enter'), () => this.actions.enterMultiplayer(), 'primary'));
     } else {
-      panel.appendChild(el('div', 'menu-note', 'The game is over.'));
+      panel.appendChild(el('div', 'menu-note', t('mp.over')));
     }
-    panel.appendChild(this.button('Leave Room', () => rooms.leave(), 'secondary'));
+    panel.appendChild(this.button(t('mp.leave'), () => rooms.leave(), 'secondary'));
     this.back(panel, 'main');
   }
 
   private buildCredits(panel: HTMLElement): void {
-    this.title(panel, 'Credits');
+    this.title(panel, t('credits.title'));
     panel.append(
-      el('div', 'menu-note', 'Anomaly Game — prototype.'),
-      el('div', 'menu-note', 'Built with Three.js and Rapier. All models, textures and sounds are generated in code (placeholders).'),
+      el('div', 'menu-note', t('credits.line1')),
+      el('div', 'menu-note', t('credits.line2')),
     );
     this.back(panel, 'main');
   }
 
   private buildPause(panel: HTMLElement): void {
-    this.title(panel, 'Paused');
+    this.title(panel, t('pause.title'));
     panel.append(
-      this.button('Resume', () => this.actions.resumeGame(), 'primary'),
-      this.button('Settings', () => {
+      this.button(t('pause.resume'), () => this.actions.resumeGame(), 'primary'),
+      this.button(t('menu.settings'), () => {
         this.settingsReturn = 'pause';
         this.show('settings');
       }),
-      this.button('Quit to Main Menu', () => this.actions.quitToMenu(), 'secondary'),
+      this.button(t('pause.quit'), () => this.actions.quitToMenu(), 'secondary'),
     );
   }
 
   private buildSettings(panel: HTMLElement): void {
-    this.title(panel, 'Settings');
+    this.title(panel, t('settings.title'));
     const s = this.settings.value;
     const volume = SETTING_LIMITS.volume;
-    this.slider(panel, 'Master Volume', s.masterVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ masterVolume: v }), pct);
-    this.slider(panel, 'Music Volume (no music yet)', s.musicVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ musicVolume: v }), pct);
-    this.slider(panel, 'Sound Effects Volume', s.sfxVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ sfxVolume: v }), pct);
+    this.slider(panel, t('settings.master'), s.masterVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ masterVolume: v }), pct);
+    this.slider(panel, t('settings.music'), s.musicVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ musicVolume: v }), pct);
+    this.slider(panel, t('settings.sfx'), s.sfxVolume, volume.min, volume.max, 0.05, (v) => this.settings.update({ sfxVolume: v }), pct);
     const sens = SETTING_LIMITS.mouseSensitivity;
-    this.slider(panel, 'Mouse Sensitivity', s.mouseSensitivity, sens.min, sens.max, 0.05, (v) => this.settings.update({ mouseSensitivity: v }), (v) => `${v.toFixed(2)}x`);
+    this.slider(panel, t('settings.sensitivity'), s.mouseSensitivity, sens.min, sens.max, 0.05, (v) => this.settings.update({ mouseSensitivity: v }), (v) => `${v.toFixed(2)}x`);
     const scale = SETTING_LIMITS.renderScale;
-    this.slider(panel, 'Render Scale', s.renderScale, scale.min, scale.max, 0.05, (v) => this.settings.update({ renderScale: v }), pct);
+    this.slider(panel, t('settings.renderScale'), s.renderScale, scale.min, scale.max, 0.05, (v) => this.settings.update({ renderScale: v }), pct);
 
     const row = el('label', 'menu-row');
-    row.appendChild(el('span', '', 'Graphics Quality'));
+    row.appendChild(el('span', '', t('settings.quality')));
     const select = el('select', 'menu-select');
     for (const q of ['low', 'medium', 'high'] as const) {
-      const o = el('option', '', q[0].toUpperCase() + q.slice(1));
+      const o = el('option', '', t(`settings.quality.${q}`));
       o.value = q;
       o.selected = s.graphicsQuality === q;
       select.appendChild(o);
@@ -282,10 +284,25 @@ export class MenuSystem {
     select.addEventListener('change', () => this.settings.update({ graphicsQuality: select.value as Settings['graphicsQuality'] }));
     row.appendChild(select);
     panel.appendChild(row);
-    panel.appendChild(el('div', 'menu-note', 'Quality limits the pixel ratio (1 / 1.5 / 2). Render Scale multiplies it.'));
+    const langRow = el('label', 'menu-row');
+    langRow.appendChild(el('span', '', t('settings.language')));
+    const langSelect = el('select', 'menu-select');
+    for (const l of LANGUAGES) {
+      const o = el('option', '', l.label);
+      o.value = l.id;
+      o.selected = s.language === l.id;
+      langSelect.appendChild(o);
+    }
+    langSelect.addEventListener('change', () => {
+      this.settings.update({ language: sanitizeLanguage(langSelect.value) });
+      this.show('settings');
+    });
+    langRow.appendChild(langSelect);
+    panel.appendChild(langRow);
+    panel.appendChild(el('div', 'menu-note', t('settings.qualityNote')));
 
     panel.appendChild(
-      this.button('Reset to defaults', () => {
+      this.button(t('settings.reset'), () => {
         this.settings.reset();
         this.show('settings');
       }, 'secondary'),

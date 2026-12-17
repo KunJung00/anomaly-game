@@ -1,4 +1,5 @@
 import type { HudView } from '../ui/GameHud';
+import { t } from '../i18n/I18n';
 import type { Feedback, PublicState } from '../gameplay/RoundManager';
 import type { ClientPayload, LobbyPlayer, ServerMessage } from './messages/Messages';
 
@@ -178,9 +179,9 @@ export class MultiplayerSession {
     const connected = this.hooks.players().filter((p) => p.connected).length;
     const total = this.hooks.players().length;
     let note: string | null = null;
-    if (this.phase === 'exploring' && this.choiceSent) note = `Decision sent. Waiting for the others (${this.decided.length}/${connected})`;
-    else if (this.phase === 'exploring' && this.decided.length > 0) note = `${this.decided.length}/${connected} players decided`;
-    const names = this.hooks.players().map((p) => p.name + (p.id === this.hooks.myId() ? ' (you)' : '') + (p.connected ? '' : ' [offline]'));
+    if (this.phase === 'exploring' && this.choiceSent) note = t('mphud.decisionSent', { done: this.decided.length, total: connected });
+    else if (this.phase === 'exploring' && this.decided.length > 0) note = t('mphud.decided', { done: this.decided.length, total: connected });
+    const names = this.hooks.players().map((p) => p.name + (p.id === this.hooks.myId() ? ` (${t('mphud.you')})` : '') + (p.connected ? '' : ` [${t('mphud.offline')}]`));
     const lost = this.result === 'abandoned';
     return {
       state: pub,
@@ -189,10 +190,10 @@ export class MultiplayerSession {
       feedback: lost && !feedback ? null : feedback,
       revealedName: fb?.anomalyName ?? null,
       note,
-      playersText: `Players ${connected}/${total}: ${names.join(', ')}`,
-      continueHint: 'Press Enter to continue (the next round starts when most players are ready)',
-      finishedHint: lost ? 'The game ended: not enough players. Press Enter to return to the menu' : 'Press Enter to return to the menu',
-      resultNote: fb && fb.voters > 0 ? `Team vote: ${fb.correctVotes} of ${fb.voters} correct` : undefined,
+      playersText: t('mphud.players', { connected, total, names: names.join(', ') }),
+      continueHint: t('mphud.continue'),
+      finishedHint: lost ? t('mphud.finishedLost') : t('mphud.finished'),
+      resultNote: fb && fb.voters > 0 ? t('mphud.teamVote', { correct: fb.correctVotes, total: fb.voters }) : undefined,
     };
   }
 

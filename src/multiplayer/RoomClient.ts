@@ -1,3 +1,5 @@
+import { t } from '../i18n/I18n';
+import type { TranslationKey } from '../i18n/I18n';
 import { NetworkClient } from './NetworkClient';
 import type { ConnectionStatus, NetworkDeps } from './NetworkClient';
 import type { ClientPayload, LobbyPlayer, RoundStartMessage, ServerMessage } from './messages/Messages';
@@ -44,17 +46,13 @@ export interface RoomClientDeps {
 
 const SESSION_KEY = 'anomaly-game.room-session';
 
-const ERROR_TEXT: Record<string, string> = {
-  roomFull: 'The room is full.',
-  gameStarted: 'That game has already started.',
-  roomNotFound: 'No room with that code.',
-  badMessage: 'Please check the name and code.',
-  notHost: 'Only the host can start the game.',
-  notReady: 'Everyone must be ready, and at least 2 players are needed.',
-  rateLimited: 'Too many messages, slow down.',
-  unauthorized: 'Your session is no longer valid.',
-  badState: 'That is not possible right now.',
-};
+/** Error codes from the server that have a translated text (the server's own English message is only a fallback). */
+const ERROR_CODES: readonly string[] = ['roomFull', 'gameStarted', 'roomNotFound', 'badMessage', 'notHost', 'notReady', 'rateLimited', 'unauthorized', 'badState'];
+
+/** Text for a server error code in the current language, or null when the code is unknown. */
+function errorText(code: string): string | null {
+  return ERROR_CODES.includes(code) ? t(`error.${code}` as TranslationKey) : null;
+}
 
 /**
  * RoomClient — the player's side of a room: creates/joins through the HTTP API, keeps the
@@ -99,7 +97,7 @@ export class RoomClient {
   async joinRoom(rawCode: string, name: string, character?: string): Promise<void> {
     const code = normalizeRoomCode(rawCode);
     if (!code) {
-      this.patch({ error: ERROR_TEXT.roomNotFound as string });
+      this.patch({ error: t('error.roomNotFound') });
       return;
     }
     await this.enter(`/api/rooms/${code}/join`, name, character);
@@ -144,13 +142,13 @@ export class RoomClient {
     try {
       result = await this.deps.fetchJson(path, character === undefined ? { name } : { name, character });
     } catch {
-      this.patch({ stage: 'none', error: 'Could not reach the game server.' });
+      this.patch({ stage: 'none', error: t('error.unreachable') });
       return;
     }
     const b = result.body;
     if (result.status !== 200 || typeof b.roomCode !== 'string' || typeof b.playerId !== 'string' || typeof b.sessionToken !== 'string') {
       const code = typeof b.code === 'string' ? b.code : '';
-      this.patch({ stage: 'none', error: ERROR_TEXT[code] ?? 'Could not enter the room.' });
+      this.patch({ stage: 'none', error: errorText(code) ?? t('error.enterFailed') });
       return;
     }
     const session: Session = { roomCode: b.roomCode, playerId: b.playerId, sessionToken: b.sessionToken };
@@ -169,11 +167,11 @@ export class RoomClient {
     net.onStatus = (connection, detail) => {
       if (this.net !== net) return;
       if (connection === 'disconnected' && detail === 'lost') {
-        this.patch({ connection, error: 'Connection lost.' });
+        this.patch({ connection, error: t('error.connectionLost') });
       } else if (connection === 'disconnected' && detail === 'replaced') {
-        this.patch({ connection, error: 'This session was opened in another tab.' });
+        this.patch({ connection, error: t('error.otherTab') });
       } else if (connection === 'disconnected' && detail === 'refused') {
-        this.dropSession('Your session is no longer valid.');
+        this.dropSession(t('error.unauthorized'));
       } else {
         this.patch({ connection });
       }
@@ -213,8 +211,8 @@ export class RoomClient {
         this.patch({ phase: 'finished' });
         break;
       case 'error':
-        if (m.code === 'unauthorized') this.dropSession(ERROR_TEXT.unauthorized as string);
-        else this.patch({ error: ERROR_TEXT[m.code] ?? m.message });
+        if (m.code === 'unauthorized') this.dropSession(t('error.unauthorized'));
+        else this.patch({ error: errorText(m.code) ?? m.message });
         break;
       default:
         break;

@@ -1,4 +1,6 @@
 import { DEFAULT_CHARACTER_ID, sanitizeCharacterId } from '../player/CharacterCatalog';
+import { DEFAULT_LANGUAGE, sanitizeLanguage } from '../i18n/I18n';
+import type { Language } from '../i18n/I18n';
 
 export type GraphicsQuality = 'low' | 'medium' | 'high';
 
@@ -14,6 +16,8 @@ export interface Settings {
   renderScale: number;
   /** Id from CharacterCatalog. */
   character: string;
+  /** Interface language. */
+  language: Language;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -24,6 +28,7 @@ export const DEFAULT_SETTINGS: Settings = {
   graphicsQuality: 'high',
   renderScale: 1,
   character: DEFAULT_CHARACTER_ID,
+  language: DEFAULT_LANGUAGE,
 };
 
 export const SETTING_LIMITS = {
@@ -54,6 +59,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     graphicsQuality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : DEFAULT_SETTINGS.graphicsQuality,
     renderScale: clamp(r.renderScale, SETTING_LIMITS.renderScale.min, SETTING_LIMITS.renderScale.max, DEFAULT_SETTINGS.renderScale),
     character: sanitizeCharacterId(r.character),
+    language: sanitizeLanguage(r.language),
   };
 }
 
