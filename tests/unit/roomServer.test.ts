@@ -276,6 +276,32 @@ describe('disconnect and reconnect', () => {
     expect(again.last('decisionProgress')).toBeDefined();
   });
 
+  it('a reloaded client that restarts its move sequence at 0 is still accepted and can decide at the gate', () => {
+    const s = newServer();
+    const a = connect(s, 'Ann');
+    const b = connect(s, 'Bo');
+    startGame(s, [a, b]);
+    // Ann walks half way (seq 0..5), then reloads the page: new socket, new session, seq restarts at 0.
+    const half = TO_GATE.slice(0, 6);
+    let now = walk(a, half, 0, 0).now;
+    s.onClose(a.sock, now);
+    const again = new FakeSocket();
+    s.onConnect(again, now + 500);
+    s.onMessage(again, JSON.stringify({ v: 1, type: 'hello', sessionToken: a.token }), now + 500);
+    // The server tells the reloaded client where it was, so it resumes there.
+    const fix = again.last('correct');
+    expect(fix).toMatchObject({ x: 10, z: -4 });
+    const reloaded: Client = { ...a, sock: again, say: (msg, t) => s.onMessage(again, JSON.stringify({ v: 1, ...msg }), t) };
+    now += 1000;
+    // The client walks on from the corrected position with seq 0, 1, 2...
+    const rest = walk(reloaded, TO_GATE.slice(6), 0, now);
+    expect(again.of('correct')).toHaveLength(1); // only the resume message, no rejected steps
+    walk(b, TO_GATE, 0, 0);
+    reloaded.say({ type: 'decide', roundId: 1, choice: 'anomaly' }, rest.now + 10);
+    b.say({ type: 'decide', roundId: 1, choice: 'anomaly' }, rest.now + 20);
+    expect(a.sock.last('feedback') ?? again.last('feedback')).toMatchObject({ roundId: 1, correct: true });
+  });
+
   it('a disconnect after the others decided resolves the round', () => {
     const s = newServer();
     const cs = [connect(s, 'Ann'), connect(s, 'Bo'), connect(s, 'Cy')];

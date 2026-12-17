@@ -261,8 +261,26 @@ export class RoomServer {
       totalRounds: (this.deps.rules ?? DEFAULT_RULES).totalRounds,
       startingLives: (this.deps.rules ?? DEFAULT_RULES).startingLives,
     });
-    if (this.game) this.sendGameState(socket);
+    if (this.game) {
+      this.sendGameState(socket);
+      this.resumePose(socket, id, now);
+    }
     this.broadcastLobby();
+  }
+
+  /**
+   * A (re)connected player starts a new move sequence: after a page reload the client numbers its
+   * moves from 0 again, and the old `seq` would make the server ignore every move until the new
+   * numbers passed it (the player would stand still and could never decide at the gate). The
+   * server also tells the client its last accepted position so it resumes there.
+   */
+  private resumePose(socket: Socket, id: string, now: number): void {
+    const pose = this.poses.get(id);
+    const game = this.game;
+    if (!pose || !game || game.isFinished) return;
+    pose.seq = -1;
+    pose.at = now;
+    this.send(socket, { v: 1, type: 'correct', seq: -1, x: pose.x, y: pose.y, z: pose.z });
   }
 
   /** Bring a (re)connected player up to date. */
