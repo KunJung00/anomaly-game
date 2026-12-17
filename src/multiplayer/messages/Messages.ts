@@ -3,6 +3,9 @@
  * Pure data and validation: no DOM, no three.js, no Cloudflare APIs.
  */
 
+import type { SoundCue } from '../../audio/SoundTypes';
+import type { PropStatePatch } from '../../world/props/PropState';
+
 export const PROTOCOL_VERSION = 1;
 export const MAX_MESSAGE_BYTES = 2048;
 export const MAX_PLAYERS = 4;
@@ -37,14 +40,18 @@ export interface LobbyPlayer {
 }
 
 /**
- * One anomaly the client must apply to its own copy of the map (the client runs the same
- * `AnomalyManager.activate`). The patch depends on the prop layout, which only the client has,
- * so the server sends the anomaly id with the target. See MULTIPLAYER_SPECIFICATION.md section 8.
+ * One change the client must apply to its copy of the map: the COMPLETE target state (every
+ * field of the patch is present) plus an optional sound cue. The server builds it from data, so
+ * it contains no anomaly id, name or category. In a round without an anomaly the server sends a
+ * decoy with the same shape: the normal state of a target, which changes nothing. See
+ * MULTIPLAYER_SPECIFICATION.md section 8.
  */
 export interface WorldChange {
-  kind: 'anomaly';
-  anomalyId: string;
+  kind: 'change';
   targetId: string;
+  patch: PropStatePatch;
+  /** Sound that starts with the change (null = none). */
+  cue: SoundCue | null;
 }
 
 export interface RoundStartMessage {
@@ -54,7 +61,7 @@ export interface RoundStartMessage {
   roundNumber: number;
   /** Increases when the server replaces the round's anomaly (clients could not apply it). */
   revision: number;
-  /** Empty array in rounds without an anomaly: the shape is identical either way. */
+  /** Exactly one change in every round (a real anomaly or a decoy), so the shape never tells the answer. */
   world: WorldChange[];
 }
 

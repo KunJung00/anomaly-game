@@ -86,7 +86,7 @@ Server -> client:
 |---|---|
 | `welcome` | playerId, room code, rules, mapId, player list, current phase |
 | `lobby` | players {id, name, ready, connected, host} |
-| `roundStart` | roundId, roundNumber, revision, `world` (list of `{kind:'anomaly', anomalyId, targetId}`, empty in no-anomaly rounds). `revision` rises when the server replaces an anomaly the clients could not apply |
+| `roundStart` | roundId, roundNumber, revision, `world`: always exactly one `{kind:'change', targetId, patch, cue}` where `patch` is the complete target state (visible, yawOffset, variant, faces) and `cue` an optional sound. In a round without an anomaly the change is a decoy (the target's normal state, no cue). No anomaly id. `revision` rises when the server replaces an anomaly the clients could not apply |
 | `players` | positions/yaw of the other players, 15–20 Hz, only changed |
 | `decisionProgress` | which players have decided (not what they chose) |
 | `feedback` | the round result; only now includes the anomaly id/name |
@@ -97,11 +97,11 @@ Server -> client:
 
 The client must see the anomaly to render it, so the server cannot hide *the visual change itself*. What the design does:
 
-- Every round sends the same message shape. A no-anomaly round sends an empty `world` list; there is no "isAnomalyRound" flag, no name and no category.
-- **Changed from the first draft:** an anomaly round's `world` contains the anomaly **id and target id**, because the change to a prop depends on the prop layout that only the client has (the client calls its own `AnomalyManager.activate(id)`). So a client that reads the message can learn the id (and the name from its own data) before deciding; the player-facing UI never shows it. The visual change itself was never hideable anyway. Fixing this fully would need the server to hold the prop layout and send finished patches: possible later, not done.
+- Every round sends the same message shape: one `change` with a complete patch. A round with an anomaly sends the anomaly's state; a round without one sends a **decoy** (the normal state of a target picked from the same pool, no sound). The message has no anomaly id, name, category or flag, and its length no longer depends on the answer.
+- The server builds the patches from data only (`StationPlacements.ts` + `AnomalyBehavior.ts` through `AnomalyPatches.ts`, no scene). The client applies them with `AnomalyManager.applyChange`, which verifies the real scene objects and reports `anomalyFailed` when it cannot. Decoys use their own random stream, so the anomalies a seed produces are unchanged.
 - The anomaly name and the result are shown to players only in `feedback`.
 - Decisions are judged only on the server.
-- **Limit:** a modified client could still compare the change list with its own copy of the map and learn that a round has an anomaly. Preventing that is not possible in a browser game with a client-rendered world; this matches "do not trust client-reported success", not "cannot be cheated".
+- **Limits (not removable in a browser game with a client-rendered world):** a modified client has the whole map, so it can compare the patch with the normal state of the target (or just look at the scene) and learn whether the round has an anomaly; it also sees the `cue` of anomalies that have a sound. What the design removes is the cheap read: the anomaly id/name, the list length and the shape. This matches "do not trust client-reported success", not "cannot be cheated".
 
 ## 9. Connection lifecycle, reconnection, cleanup
 

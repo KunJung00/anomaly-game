@@ -197,8 +197,8 @@ describe('a full game through the server', () => {
       now = Math.max(now, r.now);
     }
     expect(a.sock.of('correct')).toHaveLength(0);
-    const world = a.sock.last('roundStart')?.world ?? [];
-    const truth = world.length > 0 ? 'anomaly' : 'normal';
+    // anomalyChance is 1 in these tests, so every round has an anomaly (the message itself does not say).
+    const truth = 'anomaly';
     for (const p of [a, b]) p.say({ type: 'decide', roundId: 1, choice: truth }, now + 100);
     expect(a.sock.last('decisionProgress')?.decided).toEqual([a.id, b.id]);
     expect(a.sock.of('feedback')).toHaveLength(0);
@@ -206,7 +206,7 @@ describe('a full game through the server', () => {
     for (const p of [a, b, c]) {
       expect(p.sock.of('feedback')).toHaveLength(1);
       expect(p.sock.last('feedback')).toMatchObject({ roundId: 1, correct: true, progress: 1 });
-      expect(p.sock.last('feedback')?.anomalyId).toBe(world[0]?.anomalyId ?? null);
+      expect(p.sock.last('feedback')?.anomalyId).toBeTruthy();
     }
   });
 
@@ -218,7 +218,7 @@ describe('a full game through the server', () => {
         const r = walk(p, round === 1 ? TO_GATE : TO_GATE, 0, now);
         now = Math.max(now, r.now);
       }
-      const truth = (cs[0]?.sock.last('roundStart')?.world.length ?? 0) > 0 ? 'anomaly' : 'normal';
+      const truth = 'anomaly';
       for (const p of cs) p.say({ type: 'decide', roundId: round, choice: truth }, now + 100);
       if (round === 1) {
         for (const p of cs.slice(0, 2)) p.say({ type: 'continue', roundId: 1 }, now + 200);
@@ -234,7 +234,7 @@ describe('a full game through the server', () => {
     const [a, b, c] = cs as [Client, Client, Client];
     let now = 0;
     for (const p of cs) now = Math.max(now, walk(p, TO_GATE, 0, 0).now);
-    const truth = (a.sock.last('roundStart')?.world.length ?? 0) > 0 ? 'anomaly' : 'normal';
+    const truth = 'anomaly';
     for (const p of cs) p.say({ type: 'decide', roundId: 1, choice: truth }, now + 100);
     a.say({ type: 'continue', roundId: 1 }, now + 200);
     b.say({ type: 'continue', roundId: 1 }, now + 200);
@@ -250,13 +250,13 @@ describe('a full game through the server', () => {
 
   it('anomalyFailed from a majority replaces the anomaly for everyone', () => {
     const { cs } = game();
-    const first = cs[0]?.sock.last('roundStart')?.world[0]?.anomalyId;
+    const first = JSON.stringify(cs[0]?.sock.last('roundStart')?.world);
     cs[0]?.say({ type: 'anomalyFailed', roundId: 1 }, 10);
     cs[1]?.say({ type: 'anomalyFailed', roundId: 1 }, 20);
     for (const p of cs) {
       const m = p.sock.last('roundStart');
       expect(m?.revision).toBe(1);
-      expect(m?.world[0]?.anomalyId).not.toBe(first);
+      expect(JSON.stringify(m?.world)).not.toBe(first);
     }
   });
 });
@@ -282,7 +282,7 @@ describe('disconnect and reconnect', () => {
     startGame(s, cs);
     let now = 0;
     for (const p of cs) now = Math.max(now, walk(p, TO_GATE, 0, 0).now);
-    const truth = (cs[0]?.sock.last('roundStart')?.world.length ?? 0) > 0 ? 'anomaly' : 'normal';
+    const truth = 'anomaly';
     cs[0]?.say({ type: 'decide', roundId: 1, choice: truth }, now + 10);
     cs[1]?.say({ type: 'decide', roundId: 1, choice: truth }, now + 20);
     expect(cs[0]?.sock.of('feedback')).toHaveLength(0);

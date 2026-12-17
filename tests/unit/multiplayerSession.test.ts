@@ -28,43 +28,43 @@ function setup(opts: { activateFails?: boolean; sendOk?: boolean } = {}) {
   };
   const anomalies: AnomalyApplier = {
     reset: () => (log.push('reset'), { ok: true }),
-    activate: (id) => (log.push(`activate ${id}`), opts.activateFails ? { ok: false, reason: 'nope' } : { ok: true }),
+    applyChange: (c) => (log.push(`apply ${c.targetId}`), opts.activateFails ? { ok: false, reason: 'nope' } : { ok: true }),
   };
   const remote = new RemotePlayers();
   const s = new MultiplayerSession(hooks, anomalies, remote);
   return { s, sent, log, pose, remote, setArea: (a: string | null) => (area = a), lobby };
 }
 
-const roundStart = (roundId: number, anomaly = 'AN010', revision = 0) =>
-  ({ v: 1 as const, type: 'roundStart' as const, roundId, roundNumber: roundId, revision, world: anomaly ? [{ kind: 'anomaly' as const, anomalyId: anomaly, targetId: 'T' }] : [] });
+const roundStart = (roundId: number, target = 'T_A', revision = 0) =>
+  ({ v: 1 as const, type: 'roundStart' as const, roundId, roundNumber: roundId, revision, world: [{ kind: 'change' as const, targetId: target, patch: { visible: false }, cue: null }] });
 
 describe('MultiplayerSession', () => {
   it('a new round resets the world, applies the anomaly and returns to spawn', () => {
     const { s, log } = setup();
     s.handle(roundStart(1));
-    expect(log).toEqual(['spawn', 'reset', 'activate AN010']);
+    expect(log).toEqual(['spawn', 'reset', 'apply T_A']);
     expect(s.currentPhase).toBe('exploring');
   });
 
-  it('a round without anomaly only resets', () => {
+  it('a decoy is applied exactly like an anomaly (the session cannot tell them apart)', () => {
     const { s, log } = setup();
-    s.handle(roundStart(1, ''));
-    expect(log).toEqual(['spawn', 'reset']);
+    s.handle(roundStart(1, 'T_DECOY'));
+    expect(log).toEqual(['spawn', 'reset', 'apply T_DECOY']);
   });
 
   it('a revision of the same round re-applies without teleporting', () => {
     const { s, log } = setup();
     s.handle(roundStart(1));
     log.length = 0;
-    s.handle(roundStart(1, 'AN004', 1));
-    expect(log).toEqual(['reset', 'activate AN004']);
+    s.handle(roundStart(1, 'T_B', 1));
+    expect(log).toEqual(['reset', 'apply T_B']);
   });
 
   it('reports an anomaly it cannot apply', () => {
     const { s, sent } = setup({ activateFails: true });
     s.handle(roundStart(2));
     expect(sent).toEqual([{ type: 'anomalyFailed', roundId: 2 }]);
-    expect(s.applyFailures[0]).toContain('AN010');
+    expect(s.applyFailures[0]).toContain('T_A');
   });
 
   it('sends the decision only at the Exit Gate, once, and shows the waiting note', () => {
@@ -113,7 +113,7 @@ describe('MultiplayerSession', () => {
     s.update(0.001, { ...NO_INPUT, confirm: true });
     s.update(0.001, { ...NO_INPUT, confirm: true });
     expect(sent.filter((m) => m.type === 'continue')).toEqual([{ type: 'continue', roundId: 1 }]);
-    s.handle(roundStart(2, ''));
+    s.handle(roundStart(2, 'T_DECOY'));
     s.update(0.001, { ...NO_INPUT, confirm: true });
     expect(sent.filter((m) => m.type === 'continue')).toHaveLength(1); // not in feedback any more
   });

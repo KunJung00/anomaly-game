@@ -1,3 +1,4 @@
+import type { AppliedChange } from '../anomalies/AnomalyManager';
 import type { HudView } from '../ui/GameHud';
 import { t } from '../i18n/I18n';
 import type { Feedback, PublicState } from '../gameplay/RoundManager';
@@ -6,7 +7,7 @@ import type { ClientPayload, LobbyPlayer, ServerMessage } from './messages/Messa
 /** What the session needs from the anomaly system (the real AnomalyManager fits). */
 export interface AnomalyApplier {
   reset(): { ok: true } | { ok: false; reason: string };
-  activate(id: string): { ok: true } | { ok: false; reason: string };
+  applyChange(change: AppliedChange): { ok: true } | { ok: false; reason: string };
 }
 
 export interface RemoteView {
@@ -65,7 +66,7 @@ export class MultiplayerSession {
   private seq = 0;
   private sinceSend = 0;
   private lastSent: { x: number; y: number; z: number; yaw: number } | null = null;
-  /** Anomaly ids that this client could not apply in the current round (reported once per revision). */
+  /** Changes (by target) that this client could not apply in the current round (reported once per revision). */
   applyFailures: string[] = [];
 
   /** Called when the player confirms the final screen. */
@@ -204,9 +205,9 @@ export class MultiplayerSession {
       return;
     }
     for (const change of m.world) {
-      const r = this.anomalies.activate(change.anomalyId);
+      const r = this.anomalies.applyChange(change);
       if (!r.ok) {
-        this.applyFailures.push(`${change.anomalyId}: ${r.reason}`);
+        this.applyFailures.push(`${change.targetId}: ${r.reason}`);
         this.hooks.send({ type: 'anomalyFailed', roundId: m.roundId });
       }
     }

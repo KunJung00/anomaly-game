@@ -16,9 +16,9 @@ function must<T>(r: GameResult<T>): T {
   return r.value;
 }
 
-/** The truth for the current round (test-only: reads the world list). */
+/** The truth for the current round (test-only: the server knows it, the message does not say). */
 function hasAnomaly(g: MultiplayerGame): boolean {
-  return g.roundStart().world.length > 0;
+  return g.currentAnomalyId !== null;
 }
 
 function everyoneDecides(g: MultiplayerGame, ids: string[], choiceOf: (id: string) => 'anomaly' | 'normal', now = 0): void {
@@ -26,13 +26,15 @@ function everyoneDecides(g: MultiplayerGame, ids: string[], choiceOf: (id: strin
 }
 
 describe('MultiplayerGame setup', () => {
-  it('starts round 1 exploring with a world list that matches the anomaly chance', () => {
+  it('starts round 1 exploring with exactly one change, whether or not the round has an anomaly', () => {
     const g = new MultiplayerGame(rules(), P, 0);
     expect(g.state.phase).toBe('exploring');
     expect(g.roundId).toBe(1);
     expect(g.roundStart().world).toHaveLength(1);
+    expect(hasAnomaly(g)).toBe(true);
     const none = new MultiplayerGame(rules({ anomalyChance: 0 }), P, 0);
-    expect(none.roundStart().world).toEqual([]);
+    expect(hasAnomaly(none)).toBe(false);
+    expect(none.roundStart().world).toHaveLength(1);
   });
 
   it('is reproducible from the seed and the picked anomaly differs between seeds', () => {
@@ -40,7 +42,7 @@ describe('MultiplayerGame setup', () => {
       const g = new MultiplayerGame(rules({ seed, totalRounds: 7, startingLives: 9 }), P, 0);
       const out: string[] = [];
       for (let i = 0; i < 6; i++) {
-        out.push(g.roundStart().world[0]?.anomalyId ?? '-');
+        out.push(g.currentAnomalyId ?? '-');
         everyoneDecides(g, P, () => 'anomaly');
         if (g.isFinished) break;
         must(g.continueRound('p1', g.roundId));
@@ -56,7 +58,7 @@ describe('MultiplayerGame setup', () => {
     const g = new MultiplayerGame(rules(), P, 0);
     const text = JSON.stringify(g.roundStart());
     for (const word of ['hadAnomaly', 'isAnomaly', 'correct', 'primaryType']) expect(text).not.toContain(word);
-    const def = ANOMALY_DEFINITIONS.find((d) => d.id === g.roundStart().world[0]?.anomalyId);
+    const def = ANOMALY_DEFINITIONS.find((d) => d.id === g.currentAnomalyId);
     expect(text).not.toContain(def?.name ?? 'zzz');
   });
 
@@ -87,7 +89,7 @@ describe('decisions (rule A)', () => {
     const g = new MultiplayerGame(rules(), P, 0);
     expect(g.feedback).toBeNull();
     everyoneDecides(g, P, () => 'anomaly');
-    expect(g.feedback?.anomalyId).toBe(g.roundStart().world[0]?.anomalyId);
+    expect(g.feedback?.anomalyId).toBe(g.currentAnomalyId);
     expect(g.feedback?.anomalyName).toBeTruthy();
   });
 
@@ -193,14 +195,16 @@ describe('session flow', () => {
 describe('anomaly failure reports', () => {
   it('needs a majority of connected players, then picks a different anomaly with a higher revision', () => {
     const g = new MultiplayerGame(rules(), P, 0);
-    const first = g.roundStart().world[0]?.anomalyId;
+    const first = g.currentAnomalyId;
+    const firstWorld = JSON.stringify(g.roundStart().world);
     expect(must(g.reportAnomalyFailed('p1', 1))).toBeNull();
     expect(must(g.reportAnomalyFailed('p1', 1))).toBeNull(); // duplicates do not count
     const next = must(g.reportAnomalyFailed('p2', 1));
     expect(next?.revision).toBe(1);
     expect(next?.roundId).toBe(1);
-    expect(next?.world[0]?.anomalyId).not.toBe(first);
-    expect(g.roundStart().world[0]?.anomalyId).toBe(next?.world[0]?.anomalyId);
+    expect(g.currentAnomalyId).not.toBe(first);
+    expect(JSON.stringify(next?.world)).not.toBe(firstWorld);
+    expect(JSON.stringify(g.roundStart().world)).toBe(JSON.stringify(next?.world));
   });
 
   it('gives up after the limit and runs the round without an anomaly; the answer follows the world', () => {
@@ -210,7 +214,8 @@ describe('anomaly failure reports', () => {
       must(g.reportAnomalyFailed('p1', 1));
       last = must(g.reportAnomalyFailed('p2', 1)) ?? last;
     }
-    expect(last.world).toEqual([]);
+    expect(g.currentAnomalyId).toBeNull();
+    expect(last.world).toHaveLength(1);
     everyoneDecides(g, ['p1', 'p2'], () => 'normal');
     expect(g.feedback).toMatchObject({ correct: true, anomalyId: null });
   });

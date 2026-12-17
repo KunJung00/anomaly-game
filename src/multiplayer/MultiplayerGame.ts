@@ -1,4 +1,5 @@
 import { ANOMALY_DEFINITIONS } from '../anomalies/AnomalyDatabase';
+import { anomalyChange, decoyChange } from '../anomalies/AnomalyPatches';
 import type { AnomalyDefinition } from '../anomalies/AnomalyTypes';
 import { createRng } from '../core/Random';
 import type { Rng } from '../core/Random';
@@ -50,6 +51,8 @@ export class MultiplayerGame {
   private readonly timeouts: GameTimeouts;
   private readonly rounds: RoundManager;
   private readonly pickRng: Rng;
+  /** Separate stream for decoys, so adding them did not change which anomalies a seed produces. */
+  private readonly decoyRng: Rng;
   private readonly members: string[];
   private readonly connected = new Set<string>();
 
@@ -57,6 +60,8 @@ export class MultiplayerGame {
   private respawns = 0;
   /** Anomalies that clients could not apply in this round. */
   private excluded = new Set<string>();
+  /** The decoy of the current round and revision (stable across reconnects). */
+  private decoy: { key: string; change: WorldChange } | null = null;
   private failureReports = new Set<string>();
   private decisions = new Map<string, Decision>();
   private firstDecisionAt: number | null = null;
@@ -81,6 +86,7 @@ export class MultiplayerGame {
     for (const id of playerIds) this.connected.add(id);
     // Same stream derivation as singleplayer, so a seed means the same sequence.
     this.pickRng = createRng((rules.seed ^ 0x9e3779b9) >>> 0);
+    this.decoyRng = createRng((rules.seed ^ 0x85ebca6b) >>> 0);
     this.rounds = new RoundManager(
       rules,
       {
@@ -118,15 +124,44 @@ export class MultiplayerGame {
     return this.lastFeedback;
   }
 
-  /** Message that starts (or restarts, after a respawn) the current round. Never contains the answer flag. */
+  /**
+   * Message that starts (or restarts, after a respawn) the current round. It always holds exactly
+   * one change: the real anomaly, or a decoy (a target's normal state) in a round without one.
+   * It carries no anomaly id and no flag, so the message does not tell whether the round has one.
+   */
   roundStart(): RoundStartMessage {
     const id = this.rounds.currentAnomalyId;
-    const world: WorldChange[] = [];
-    if (id) {
-      const def = this.definitions.find((d) => d.id === id);
-      if (def) world.push({ kind: 'anomaly', anomalyId: id, targetId: def.targetId });
+    const def = id ? this.definitions.find((d) => d.id === id) : undefined;
+    const change = def ? anomalyChange(def) : this.decoyForRound();
+    return { v: 1, type: 'roundStart', roundId: this.roundId, roundNumber: this.roundId, revision: this.revision, world: [change] };
+  }
+
+  private decoyForRound(): WorldChange {
+    const key = `${this.roundId}:${this.revision}`;
+    if (this.decoy?.key !== key) {
+      const stage = this.rounds.publicState.progress + 1;
+      const pool = this.definitions.filter(
+        (d) => d.enabled && d.multiplayerSupported && stage >= d.minRound && (d.maxRound === null || stage <= d.maxRound),
+      );
+      const from = pool.length > 0 ? pool : this.definitions;
+      const total = from.reduce((sum, d) => sum + d.spawnWeight, 0);
+      let roll = this.decoyRng.next() * total;
+      let chosen = from[from.length - 1] as AnomalyDefinition;
+      for (const d of from) {
+        roll -= d.spawnWeight;
+        if (roll < 0) {
+          chosen = d;
+          break;
+        }
+      }
+      this.decoy = { key, change: decoyChange(chosen.targetId) };
     }
-    return { v: 1, type: 'roundStart', roundId: this.roundId, roundNumber: this.roundId, revision: this.revision, world };
+    return (this.decoy as { key: string; change: WorldChange }).change;
+  }
+
+  /** The anomaly of the current round (server side only: it never goes into `roundStart`). */
+  get currentAnomalyId(): string | null {
+    return this.rounds.currentAnomalyId;
   }
 
   /** Ids of players who have already decided this round (not what they chose). */

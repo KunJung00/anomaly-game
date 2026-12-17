@@ -4,6 +4,14 @@ import type { SoundEffects } from '../audio/SoundTypes';
 import type { AnomalyBehavior } from './AnomalyBehavior';
 import type { AnomalyDefinition } from './AnomalyTypes';
 import type { PropStatePatch } from '../world/props/PropState';
+import type { SoundCue } from '../audio/SoundTypes';
+
+/** A change the multiplayer server sends: the complete target state and an optional sound. */
+export interface AppliedChange {
+  targetId: string;
+  patch: PropStatePatch;
+  cue: SoundCue | null;
+}
 
 /** What the manager needs from the world (implemented by StationProps). */
 export interface AnomalyTargets {
@@ -28,6 +36,8 @@ export class AnomalyManager {
   private readonly behaviors: Readonly<Record<string, AnomalyBehavior>>;
   private readonly targets: AnomalyTargets;
   private readonly activeIds = new Set<string>();
+  /** Targets changed by `applyChange` (multiplayer), restored by `reset`. */
+  private readonly changedTargets = new Set<string>();
   private readonly sound: SoundEffects | null;
 
   constructor(
@@ -117,11 +127,55 @@ export class AnomalyManager {
     return { ok: true };
   }
 
+  /**
+   * Apply a change that the multiplayer server built (no anomaly id): set the target to the
+   * given state, verify it on the real scene objects, and start the sound. The change may be a
+   * decoy (the normal state): that succeeds and changes nothing. On failure the target is
+   * restored and the reason returned, so the caller can report it.
+   */
+  applyChange(change: AppliedChange): AnomalyResult {
+    const key = `change:${change.targetId}`;
+    try {
+      this.targets.applyPatch(change.targetId, change.patch);
+      this.changedTargets.add(change.targetId);
+      const problems = this.targets.mismatches(change.targetId, change.patch);
+      if (problems.length > 0) {
+        this.targets.restoreNormal(change.targetId);
+        return fail(`verification failed: ${problems.join('; ')}`);
+      }
+      if (change.cue) {
+        if (!this.sound) {
+          // A sound-only anomaly cannot be perceived without audio; a visual one still can.
+          if (this.targets.isNormal(change.targetId)) {
+            return fail(`${change.targetId}: the change is a sound and audio is not available`);
+          }
+        } else {
+          this.sound.startCue(key, change.cue, this.targets.positionOf(change.targetId));
+          if (!this.sound.isCuePlaying(key)) {
+            this.sound.stopCue(key);
+            this.targets.restoreNormal(change.targetId);
+            return fail(`sound for ${change.targetId} did not start`);
+          }
+        }
+      }
+    } catch (error) {
+      this.sound?.stopCue(key);
+      this.tryRestore(change.targetId);
+      return fail((error as Error).message);
+    }
+    return { ok: true };
+  }
+
   /** Restore every active anomaly, then verify that no target anywhere is changed. */
   reset(): AnomalyResult {
     for (const id of [...this.activeIds]) {
       const result = this.deactivate(id);
       if (!result.ok) return result;
+    }
+    for (const targetId of [...this.changedTargets]) {
+      this.sound?.stopCue(`change:${targetId}`);
+      this.targets.restoreNormal(targetId);
+      this.changedTargets.delete(targetId);
     }
     const stray = this.targets.nonNormalTargets();
     return stray.length === 0 ? { ok: true } : fail(`targets not normal after reset: ${stray.join(', ')}`);
