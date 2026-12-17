@@ -181,7 +181,7 @@ export class Application {
           if (this.inMulti) this.leaveMultiplayer();
           else this.setMode('menu');
         },
-      }, rooms);
+      }, rooms, safeStorage());
       input.onPointerLockLost = () => {
         if (this.mode === 'playing') this.setMode('paused');
       };

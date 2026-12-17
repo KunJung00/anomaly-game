@@ -6,6 +6,7 @@ export const en = {
   'menu.multiplayer': 'Multiplayer',
   'menu.settings': 'Settings',
   'menu.credits': 'Credits',
+  'menu.howToPlay': 'How to Play',
   'menu.logoNote': 'Logo is a text placeholder.',
   'menu.back': 'Back',
 
@@ -76,6 +77,30 @@ export const en = {
   'settings.quality.high': 'High',
   'settings.qualityNote': 'Quality limits the pixel ratio (1 / 1.5 / 2). Render Scale multiplies it.',
   'settings.reset': 'Reset to defaults',
+
+  // Intro (story and how to play)
+  'intro.story.title': 'The Last Train',
+  'intro.story.1': 'You wake up alone in an old underground station. The last train never came, and the street door is sealed shut.',
+  'intro.story.2': 'The station looks ordinary, but every time you walk back in, something may have changed.',
+  'intro.story.3': 'The only way out is through the Exit Gate at the end of the platform, and the gate only opens for someone who can tell what is wrong.',
+  'intro.goal.title': 'Your Goal',
+  'intro.goal.1': 'Walk through the station and look carefully. Some rounds have exactly one anomaly: a sign, a clock, a light, a sound out of place. Other rounds are completely normal.',
+  'intro.goal.2': 'Then go to the Exit Gate and decide: is something wrong, or is everything normal?',
+  'intro.goal.3': 'A correct answer brings you closer to leaving. A wrong answer costs you.',
+  'intro.controls.title': 'Controls',
+  'intro.controls.1': 'W A S D or the arrow keys: move. Hold Shift to sprint.',
+  'intro.controls.2': 'Click the game to capture the mouse, then move it to look around. Esc releases the mouse and opens the pause menu.',
+  'intro.controls.3': 'Your character is shown from behind; the camera follows you.',
+  'intro.decide.title': 'Deciding',
+  'intro.decide.1': 'You can only decide inside the Exit Gate area at the north end of the train platform.',
+  'intro.decide.2': 'Press 1 if something is wrong. Press 2 if everything is normal.',
+  'intro.decide.3': 'The answer is shown after you decide. Press Enter to start the next round.',
+  'intro.next': 'Next',
+  'intro.prev': 'Previous',
+  'intro.skip': 'Skip',
+  'intro.start': 'Start Game',
+  'intro.close': 'Close',
+  'intro.page': '{current} / {total}',
 
   // In-game hint
   'hint.capture': 'Click to capture mouse  ·  WASD move  ·  Shift sprint  ·  Esc release',

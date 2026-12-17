@@ -1,0 +1,28 @@
+import { describe, expect, it } from 'vitest';
+import { en } from '../../src/i18n/en';
+import { th } from '../../src/i18n/th';
+import { INTRO_PAGES, introSeen, markIntroSeen } from '../../src/ui/Intro';
+
+function fakeStorage(): { getItem(k: string): string | null; setItem(k: string, v: string): void } {
+  const data = new Map<string, string>();
+  return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+}
+
+describe('intro', () => {
+  it('is not seen at first, seen after marking, and tolerates missing storage', () => {
+    const s = fakeStorage();
+    expect(introSeen(s)).toBe(false);
+    markIntroSeen(s);
+    expect(introSeen(s)).toBe(true);
+    expect(introSeen(null)).toBe(false);
+    expect(() => markIntroSeen(null)).not.toThrow();
+  });
+  it('every page key exists in English and Thai', () => {
+    for (const page of INTRO_PAGES) {
+      for (const key of [page.title, ...page.lines]) {
+        expect(en[key].length).toBeGreaterThan(0);
+        expect(th[key].length).toBeGreaterThan(0);
+      }
+    }
+  });
+});

@@ -287,3 +287,9 @@ Pipeline: candidates (enabled, round window, multiplayer flag, activatable) -> w
 - **Files:** `Messages.ts`, `RoomServer.ts` (`leave`), `RoomClient.ts` (`leave` sends it, `storedRoomCode`, `forgetStoredSession`), `MenuSystem.ts`, `Application.ts` (no auto resume), `en.ts`/`th.ts`.
 - **Validation executed:** tsc 0, server tsc 0, build 0, `npm test` 18 files / 195 tests passed. Real browser (headless Chrome, `wrangler dev --local`, temporary script): opening with a stored session showed the main menu with Rejoin and not the room; Rejoin entered the room; Main Menu (stay) showed "You are in room"; Leave Room returned to a clean main menu, cleared the stored session, and the old token was refused by the server.
 - **Not verified / limits:** Thai text of the new lines was not looked at in a browser; "Do not rejoin" only forgets locally (that seat expires on the server after 60 s); a player who closes the tab (no Leave) still keeps the seat for 60 s; not deployed yet.
+
+## Intro: story and how to play (done)
+- **What:** before the first singleplayer game on a device, "Start Game" shows a 4-page intro (story, goal, controls, deciding) with Next / Previous / Skip; the last page starts the game. Seen/skipped is stored in localStorage (`anomaly-game.introSeen`). The main menu has "How to Play" to replay it (last button closes it). English and Thai.
+- **Files:** `src/ui/Intro.ts`, `MenuSystem.ts` (`intro` screen), `en.ts`/`th.ts` (`intro.*`, `menu.howToPlay`), `main.css`, `Application.ts` (passes storage), `tests/unit/intro.test.ts`.
+- **Validation executed:** tsc 0, build 0, `npm test` 19 files / 197 tests passed.
+- **Limits:** the story text is a draft written by the assistant (the GDD has no story); the intro was not looked at in a browser; it is not shown before multiplayer games; it is plain text pages, not an animated 3D cutscene. Free exploration before round 1 (walk to a door to start) is not built yet.

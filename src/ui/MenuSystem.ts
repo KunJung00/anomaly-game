@@ -1,11 +1,12 @@
 import type { RoomClient } from '../multiplayer/RoomClient';
-import type { Settings, SettingsStore } from './Settings';
+import type { KeyValueStorage, Settings, SettingsStore } from './Settings';
+import { INTRO_PAGES, introSeen, markIntroSeen } from './Intro';
 import { SETTING_LIMITS } from './Settings';
 import { LANGUAGES, sanitizeLanguage, t } from '../i18n/I18n';
 import { CHARACTERS } from '../player/CharacterCatalog';
 import { characterName } from '../i18n/labels';
 
-export type Screen = 'main' | 'play' | 'multiplayer' | 'settings' | 'credits' | 'pause' | 'none';
+export type Screen = 'main' | 'play' | 'multiplayer' | 'settings' | 'credits' | 'pause' | 'intro' | 'none';
 
 export interface MenuActions {
   /** Start a new singleplayer game (called from a click, so the mouse can be captured). */
@@ -37,8 +38,13 @@ export class MenuSystem {
   private current: Screen = 'none';
   /** Where "Back" in the settings screen returns to. */
   private settingsReturn: Screen = 'main';
+  private readonly storage: KeyValueStorage | null;
+  private introPage = 0;
+  /** True when the intro was opened from the main menu (replay) and not before the first game. */
+  private introReplay = false;
 
-  constructor(parent: HTMLElement, settings: SettingsStore, actions: MenuActions, rooms: RoomClient | null = null) {
+  constructor(parent: HTMLElement, settings: SettingsStore, actions: MenuActions, rooms: RoomClient | null = null, storage: KeyValueStorage | null = null) {
+    this.storage = storage;
     this.settings = settings;
     this.actions = actions;
     this.rooms = rooms;
@@ -88,6 +94,9 @@ export class MenuSystem {
       case 'pause':
         this.buildPause(panel);
         break;
+      case 'intro':
+        this.buildIntro(panel);
+        break;
     }
     this.layer.appendChild(panel);
     panel.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
@@ -124,6 +133,7 @@ export class MenuSystem {
         this.settingsReturn = 'main';
         this.show('settings');
       }),
+      this.button(t('menu.howToPlay'), () => this.openIntro(true)),
       this.button(t('menu.credits'), () => this.show('credits')),
     );
     panel.appendChild(el('div', 'menu-note', t('menu.logoNote')));
@@ -164,8 +174,49 @@ export class MenuSystem {
     panel.appendChild(this.button(t('play.map001'), () => {}, 'selected'));
     panel.appendChild(el('div', 'menu-note', t('play.oneMap')));
     this.characterSelect(panel);
-    panel.appendChild(this.button(t('play.start'), () => this.actions.startGame(), 'primary'));
+    panel.appendChild(this.button(t('play.start'), () => this.startFromPlay(), 'primary'));
     this.back(panel, 'main');
+  }
+
+  /** "Start Game": the first time on this device the intro (story and how to play) comes first. */
+  private startFromPlay(): void {
+    if (introSeen(this.storage)) this.actions.startGame();
+    else this.openIntro(false);
+  }
+
+  private openIntro(replay: boolean): void {
+    this.introReplay = replay;
+    this.introPage = 0;
+    this.show('intro');
+  }
+
+  private finishIntro(): void {
+    markIntroSeen(this.storage);
+    if (this.introReplay) this.show('main');
+    else this.actions.startGame();
+  }
+
+  private buildIntro(panel: HTMLElement): void {
+    const page = INTRO_PAGES[this.introPage];
+    const last = this.introPage === INTRO_PAGES.length - 1;
+    this.title(panel, t(page.title));
+    for (const line of page.lines) panel.appendChild(el('p', 'intro-line', t(line)));
+    panel.appendChild(el('div', 'menu-note intro-page', t('intro.page', { current: this.introPage + 1, total: INTRO_PAGES.length })));
+    if (last) {
+      panel.appendChild(this.button(t(this.introReplay ? 'intro.close' : 'intro.start'), () => this.finishIntro(), 'primary'));
+    } else {
+      panel.appendChild(this.button(t('intro.next'), () => {
+        this.introPage += 1;
+        this.show('intro');
+      }, 'primary'));
+    }
+    if (this.introPage > 0) {
+      panel.appendChild(this.button(t('intro.prev'), () => {
+        this.introPage -= 1;
+        this.show('intro');
+      }, 'secondary'));
+    }
+    if (!last) panel.appendChild(this.button(t('intro.skip'), () => this.finishIntro(), 'secondary'));
   }
 
   /** Character picker (shared by the Play and Multiplayer screens). The choice is stored in the settings. */

@@ -165,6 +165,9 @@ body {
 .logo-sub { font-size: 14px; letter-spacing: 0.4em; text-transform: uppercase; color: #8a9a8e; margin-top: 4px; }
 .menu-title { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.12em; text-transform: uppercase; }
 .menu-label { margin-top: 6px; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: #8a9a8e; }
+.intro-line { margin: 0; font-size: 15px; line-height: 1.55; color: #cfd6cb; }
+.intro-page { text-align: center; }
+.menu-panel[data-screen='intro'] { width: min(520px, 92vw); }
 .menu-note { font-size: 13px; line-height: 1.4; color: #9aa59c; }
 .menu-button {
   padding: 12px 16px;
