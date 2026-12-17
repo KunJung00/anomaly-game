@@ -1,6 +1,6 @@
 # Ambient Events (ghosts, normal NPCs, atmosphere)
 
-Status: **Phases 0-5 done** (scheduler, event database, atmosphere events, the 12 characters and their loader, the 12 NPC events, the 8 ghost events, multiplayer sync).
+Status: **Phases 0-6 done** (scheduler, event database, atmosphere events, the 12 characters and their loader, the 12 NPC events, the 8 ghost events, multiplayer sync).
 
 Ambient events are decoration only. They are never anomalies (`isAnomaly` is always `false`), and nothing in `src/ambient` imports the anomaly, round or scoring modules (a test checks this). They never change props, anomaly state, scores, the player or the camera.
 
@@ -62,3 +62,12 @@ Events per round, Normal: 1.12 (60 s round), 1.74 (120 s), 2.66 (240 s). Ghosts 
 - Ghosts and jump scares keep 20 s apart on the server too (`ghostNear` / `noteScare`).
 - Anomaly hints are read on the server only from `currentAnomalyId`; messages never contain an anomaly id or answer (tested).
 - Clients validate every message with `parseWorldEventMessage` (strict).
+
+## QA report (Phase 6)
+
+- Full suite: 381 tests pass; game and server typecheck clean; production build OK.
+- Real-browser check (built game, software rendering, one ghost + one NPC at once): average frame time 18.0 ms without events, 16.7 ms with events (no measurable cost); no console errors.
+- First time a character model is shown there is a one-off hitch (about 0.28 s in software rendering) while the model loads and uploads. Later events have no hitch. A possible later improvement: call `AmbientCharacterPool.preload` while the player is in the tutorial.
+- Reduce flashing: light plans in the `reduced` profile have no flicker or sharp drops (outage floor 55 %), ghosts fade slowly (>= 1.2 s) and never pop; covered by `ambientAtmosphere` and `ambientGhost` tests.
+- Rules check (tests): no file in `src/ambient` imports anomaly, round, score or prop code; no event touches `submitDecision`; every event has `isAnomaly = false`; messages carry no anomaly data.
+- Known limits (unchanged): mirrors are painted pictures (GE-06 is a glimpse), exit door is solid (GE-08 stands in front), a ghost directly behind the player's own model is hidden by it in third person, AE-07 door movement is sound only, NE-12 only fades at the platform edge.
