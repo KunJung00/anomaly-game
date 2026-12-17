@@ -28,6 +28,7 @@ import type { KeyValueStorage, Settings } from '../ui/Settings';
 import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
 import { AmbientDirector } from '../ambient/AmbientDirector';
 import { AtmosphereManager } from '../ambient/AtmosphereManager';
+import { AmbientCharacterModel, AmbientCharacterPool } from '../ambient/AmbientCharacterModel';
 import { NO_HINTS } from '../ambient/AmbientTypes';
 import type { AnomalyHints } from '../ambient/AmbientTypes';
 import { ANOMALY_DEFINITIONS } from '../anomalies/AnomalyDatabase';
@@ -214,6 +215,7 @@ export class Application {
     if (new URLSearchParams(window.location.search).get('test') === '1') {
       (window as unknown as Record<string, unknown>).__ambient = ambient;
       (window as unknown as Record<string, unknown>).__atmosphere = atmosphere;
+      (window as unknown as Record<string, unknown>).__ambientCharacters = { AmbientCharacterModel, AmbientCharacterPool };
     }
 
     let menu: MenuSystem | null = null;

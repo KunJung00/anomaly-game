@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import * as BGU from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildCharacter } from './generator.js';
-import { SPECS } from './specs.js';
+import { SPECS as BASE_SPECS } from './specs.js';
+import { AMBIENT_SPECS } from './ambient_specs.js';
+const SPECS = { ...BASE_SPECS, ...AMBIENT_SPECS };
 
 const id = new URLSearchParams(location.search).get('id');
 window.__done = false;

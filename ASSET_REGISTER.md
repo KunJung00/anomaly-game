@@ -108,3 +108,28 @@ Common: ~1.8 m, feet at y=0, faces +Z, A-pose, 22-bone Mixamo-style skeleton, ri
 Update: characters 01-06 restyled to match 07's proportions and simplicity (fuller torso, looser trousers, simple blocky hands and feet, flat colours). 01 follows the corrected simple charcoal-hoodie outfit. 07 = first version restored. All still procedural; none wired into the game. Verified: 1.81-1.83 m, feet at y=0, +Z front, 22 bones, Idle/Walk/Run/Turn, 1.0-1.3k triangles.
 
 Runtime copies of the GLBs are in `public/characters/` (shipped with the build, about 2 MB in total). Regenerate with `python3 tools/characters/export.py <id>` and copy to `public/characters/`.
+
+
+## Ambient characters (6 ghosts, 6 normal NPCs; procedural low-poly)
+
+Generator: `tools/characters/ambient_specs.js` (outfits, same skeleton and rules as the player characters; `generator.js` got optional extra clips and a `scale` field). Output: `assets/characters/<file>.glb`, runtime copies in `public/characters/ambient/` (about 2.5 MB for all 12, about 270-300 KB each). Catalog in code: `src/ambient/AmbientCharacters.ts` (a test checks it against the files). Loader and pool: `src/ambient/AmbientCharacterModel.ts`. Contact sheet for checking: `tools/characters/ambient_sheet.html`.
+Status: PROCEDURAL placeholder-quality models, not hand-sculpted. Same standard as the player characters: about 1.8 m (GHOST-04 about 1.25 m), feet at y=0, faces +Z, 22 bones, rigid skinning, one 1024 palette texture, 1.0-1.2k triangles. Always present: Idle, Walk, Run, Turn.
+
+| ID | Name | File | Extra clips |
+|----|------|------|-------------|
+| GHOST-01 | Faceless | ghost_01_faceless | Stand, Stare, WalkSlow, Disappear |
+| GHOST-02 | Passenger | ghost_02_passenger | Stand, WalkSlow, Disappear |
+| GHOST-03 | Old Guard | ghost_03_old_guard | Stand, Stare, Disappear |
+| GHOST-04 | Lost Child | ghost_04_lost_child | Stand, Sit, PeekRight, WalkSlow, Disappear |
+| GHOST-05 | Crawler | ghost_05_crawler | Stand, Crawl, Disappear |
+| GHOST-06 | Forgotten | ghost_06_forgotten | Stand, Stare, Fade, WalkSlow, Disappear |
+| NPC-01 | Waiting Passenger | npc_01_waiting_passenger | CheckWatch, LookAround, PhoneCall |
+| NPC-02 | Security Patrol | npc_02_security_patrol | LookLeftRight |
+| NPC-03 | Newspaper Reader | npc_03_newspaper_reader | SitRead, Sit |
+| NPC-04 | Station Cleaner | npc_04_station_cleaner | Mop |
+| NPC-05 | Ticket Buyer | npc_05_ticket_buyer | UseMachine, LookAtMap, LookAround |
+| NPC-06 | Passing Commuter | npc_06_passing_commuter | (none) |
+
+Not included yet: props that go with the NPC events (mop and bucket for NE-04, the "wet floor" sign, a train). Ghosts fade by material opacity at runtime (`setOpacity`); the `Disappear` clip is only the slump. No physics body and no collider: characters are visual only.
+Rebuild: the repo's `export.py` expects Linux Chrome; on macOS run `tools/characters/build.html?id=G01` (ids G01-G06, N01-N06) in any browser with the dev server and save `window.__glb`, or use a small Playwright script.
+

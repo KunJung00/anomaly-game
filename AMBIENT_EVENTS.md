@@ -1,6 +1,6 @@
 # Ambient Events (ghosts, normal NPCs, atmosphere)
 
-Status: **Phase 0 and Phase 1 done** (scheduler, event database, atmosphere events in singleplayer). Ghosts, NPCs and multiplayer sync are not built yet.
+Status: **Phases 0, 1 and 2 done** (scheduler, event database, atmosphere events in singleplayer, the 12 characters and their loader). Ghost events, NPC events and multiplayer sync are not built yet.
 
 Ambient events are decoration only. They are never anomalies (`isAnomaly` is always `false`), and nothing in `src/ambient` imports the anomaly, round or scoring modules (a test checks this). They never change props, anomaly state, scores, the player or the camera.
 
@@ -13,6 +13,7 @@ Ambient events are decoration only. They are never anomalies (`isAnomaly` is alw
 | Overlap rules | `EventArbiter.ts` | one ghost at a time, max 2 characters, no ghost in an outage or within 20 s of a jump scare |
 | Atmosphere (AE-01..08) | `AtmosphereManager.ts`, `AtmospherePlan.ts`, `AmbientSounds.ts` | sound and light only |
 | Singleplayer driver | `AmbientDirector.ts` | one local scheduler, ticked once per second |
+| Characters (Phase 2) | `AmbientCharacters.ts`, `AmbientCharacterModel.ts`, `public/characters/ambient/*.glb` | 6 ghosts + 6 NPCs, loader with per-instance fade and a pool; see `ASSET_REGISTER.md` |
 | Setting | `Settings.ambientEvents` (Off/Low/Normal/High, default Normal) | uses the existing Reduce Flashing setting |
 
 Changes to existing files (all additive): `StationLighting` (separate ambient light layer that multiplies with the scare layer), `AudioSystem.effectsBus()`, `Settings`, `MenuSystem`, `i18n` (en/th), `Application` (wiring).
@@ -31,4 +32,4 @@ Events per round, Normal: 1.12 (60 s round), 1.74 (120 s), 2.66 (240 s). Ghosts 
 
 ## Next phases
 
-2 character pipeline, 3 NPC events, 4 ghost events, 5 multiplayer (server scheduler, `worldEvent` message), 6 polish and QA.
+3 NPC events, 4 ghost events, 5 multiplayer (server scheduler, `worldEvent` message), 6 polish and QA.

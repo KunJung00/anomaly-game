@@ -1,0 +1,45 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ambient characters sheet</title>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<style>body{margin:0;background:#2a2d31}canvas{display:block}</style>
+</head><body>
+<script type="module">
+// Contact sheet of the 12 ambient characters. ?clip=Idle&t=0.5&view=front|side|three  (clip falls back to Idle).
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search);
+const clipName = q.get('clip') || 'Idle';
+const t = Number(q.get('t') || 0);
+const view = q.get('view') || 'front';
+const FILES = ['ghost_01_faceless','ghost_02_passenger','ghost_03_old_guard','ghost_04_lost_child','ghost_05_crawler','ghost_06_forgotten','npc_01_waiting_passenger','npc_02_security_patrol','npc_03_newspaper_reader','npc_04_station_cleaner','npc_05_ticket_buyer','npc_06_passing_commuter'];
+const W = 1500, H = 560;
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x3a3e44);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x555566, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(2, 4, 3); scene.add(sun);
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 80);
+const report = [];
+const loader = new GLTFLoader();
+for (let i = 0; i < FILES.length; i++) {
+  const gltf = await loader.loadAsync(`/assets/characters/${FILES[i]}.glb`);
+  const m = gltf.scene;
+  m.position.x = (i - 5.5) * 1.15;
+  if (view === 'side') m.rotation.y = Math.PI / 2; else if (view === 'three') m.rotation.y = 0.6;
+  scene.add(m);
+  const mixer = new THREE.AnimationMixer(m);
+  const clip = gltf.animations.find((c) => c.name === clipName) || gltf.animations.find((c) => c.name === 'Idle');
+  mixer.clipAction(clip).play();
+  mixer.setTime(t * clip.duration);
+  m.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(m);
+  report.push({ file: FILES[i], clip: clip.name, minY: +box.min.y.toFixed(3), maxY: +box.max.y.toFixed(3) });
+}
+camera.position.set(0, 1.0, 11.5);
+camera.lookAt(0, 0.9, 0);
+renderer.render(scene, camera);
+window.__report = report;
+window.__ready = true;
+</script></body></html>

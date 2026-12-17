@@ -123,6 +123,7 @@ export function buildCharacter(THREE, BGU, spec) {
       geo.translate(0, 1.57, 0);
     }
     let g = geo.index ? geo.toNonIndexed() : geo;
+    if (spec.scale) g.scale(spec.scale, spec.scale, spec.scale); // e.g. a child: bake the size into the mesh and the bones
     g.deleteAttribute('uv');
     g.deleteAttribute('normal');
     const n = g.attributes.position.count;
@@ -192,6 +193,7 @@ export function buildCharacter(THREE, BGU, spec) {
   spec.outfit(ctx, mx);
 
   // ---- assemble the skeleton ----
+  const K = spec.scale || 1;
   const bones = BONES.map(([name]) => {
     const b = new THREE.Bone();
     b.name = name;
@@ -201,10 +203,10 @@ export function buildCharacter(THREE, BGU, spec) {
     const bone = bones[i];
     if (parent) {
       const p = BONES.find((b) => b[0] === parent);
-      bone.position.set(pos[0] - p[2][0], pos[1] - p[2][1], pos[2] - p[2][2]);
+      bone.position.set((pos[0] - p[2][0]) * K, (pos[1] - p[2][1]) * K, (pos[2] - p[2][2]) * K);
       bones[boneIndex[parent]].add(bone);
     } else {
-      bone.position.set(pos[0], pos[1], pos[2]);
+      bone.position.set(pos[0] * K, pos[1] * K, pos[2] * K);
     }
   });
   const root = new THREE.Group();
@@ -246,13 +248,13 @@ export function buildCharacter(THREE, BGU, spec) {
     meshes.push(mesh);
   }
 
-  const clips = buildClips(THREE, bones);
+  const clips = buildClips(THREE, bones, spec.clips || null, K);
   return { root, skeleton, meshes, clips, palette, material };
 }
 
 // ---------------------------------------------------------------- animation
 
-function buildClips(THREE, bones) {
+function buildClips(THREE, bones, extraNames, K = 1) {
   const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
   const rest = Object.fromEntries(bones.map((b) => [b.name, b.position.clone()]));
   const qx = (a) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
@@ -272,7 +274,7 @@ function buildClips(THREE, bones) {
       for (const [bn, q] of Object.entries(p.rot)) {
         (data[`${bn}.quaternion`] ||= []).push(q.x, q.y, q.z, q.w);
       }
-      (data['Hips.position'] ||= []).push(rest.Hips.x + (p.hipsX || 0), rest.Hips.y + (p.hipsY || 0), rest.Hips.z);
+      (data['Hips.position'] ||= []).push(rest.Hips.x + (p.hipsX || 0) * K, rest.Hips.y + (p.hipsY || 0) * K, rest.Hips.z);
     }
     const tracks = [];
     for (const [key, values] of Object.entries(data)) {
@@ -348,7 +350,153 @@ function buildClips(THREE, bones) {
     return { rot };
   }, false);
   void byName;
-  return [idle, walk, run, turn];
+  if (!extraNames) return [idle, walk, run, turn];
+
+  // ---- extra clips for ghosts and normal NPCs (only the ones named in spec.clips are exported) ----
+  const sm = (x) => {
+    const c = Math.min(Math.max(x, 0), 1);
+    return c * c * (3 - 2 * c);
+  };
+  /** 0 -> 1 -> 0 over the phase, with flat top: rises until a, holds until b, falls until 1. */
+  const pulse = (ph, a, b) => (ph < a ? sm(ph / a) : ph < b ? 1 : sm((1 - ph) / (1 - b)));
+  const hang = (rot, fwd = 0.02, bend = 0.12) => {
+    armPose(rot, 'Left', fwd, bend);
+    armPose(rot, 'Right', fwd, bend);
+  };
+  const seat = (rot, k = 1) => {
+    for (const side of ['Left', 'Right']) legPose(rot, side, 1.5 * k, 1.5 * k, -0.1 * k);
+  };
+  const SIT_Y = -0.43;
+  const extras = {
+    Disappear: () => make('Disappear', 1.2, 12, (ph) => {
+      const e = sm(ph);
+      const rot = { Spine: qx(0.3 * e), Spine1: qx(0.35 * e), Head: qx(0.4 * e) };
+      legPose(rot, 'Left', 0.6 * e, 1.2 * e, 0);
+      legPose(rot, 'Right', 0.5 * e, 1.1 * e, 0);
+      hang(rot, 0.3 * e, 0.2);
+      return { rot, hipsY: -0.45 * e };
+    }, false),
+    WalkSlow: () => make('WalkSlow', 1.8, 16, (ph) => {
+      const w = ph * Math.PI * 2;
+      const rot = {};
+      for (const [side, off] of [['Left', 0], ['Right', Math.PI]]) {
+        const swing = 0.28 * Math.sin(w + off);
+        const knee = 0.1 + 0.4 * Math.max(0, Math.cos(w + off));
+        legPose(rot, side, swing, knee, swing - knee * 0.8);
+        armPose(rot, side, -0.08 * Math.sin(w + off), 0.1);
+      }
+      rot.Spine1 = qx(0.08);
+      rot.Head = qx(0.18);
+      return { rot, hipsY: 0.008 * Math.cos(2 * w) };
+    }),
+    Stand: () => make('Stand', 2, 8, (ph) => {
+      const a = Math.sin(ph * Math.PI * 2);
+      const rot = { Spine2: qx(0.004 * a) };
+      hang(rot, 0, 0.05);
+      return { rot };
+    }),
+    Stare: () => make('Stare', 4, 16, (ph) => {
+      const e = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2);
+      const rot = { Head: qy(0.75 * e), Neck: qy(0.25 * e), Spine2: qy(0.12 * e) };
+      hang(rot, 0, 0.05);
+      return { rot };
+    }),
+    Sit: () => make('Sit', 3, 12, (ph) => {
+      const a = Math.sin(ph * Math.PI * 2);
+      const rot = { Spine1: qx(0.02 * a), Head: qx(-0.02 * a) };
+      seat(rot);
+      armPose(rot, 'Left', 0.55, 0.9);
+      armPose(rot, 'Right', 0.55, 0.9);
+      return { rot, hipsY: SIT_Y };
+    }),
+    SitRead: () => make('SitRead', 4, 16, (ph) => {
+      const a = Math.sin(ph * Math.PI * 2);
+      const rot = { Spine1: qx(0.05), Head: qx(0.28 + 0.02 * a) };
+      seat(rot);
+      armPose(rot, 'Left', 0.95, 1.75);
+      armPose(rot, 'Right', 0.95 + 0.05 * Math.max(0, Math.sin(ph * Math.PI * 4)), 1.75);
+      return { rot, hipsY: SIT_Y };
+    }),
+    PeekRight: () => make('PeekRight', 3, 12, (ph) => {
+      const e = pulse(ph, 0.3, 0.7);
+      const rot = { Spine1: qz(0.18 * e), Spine2: qz(0.1 * e), Neck: qz(0.1 * e), Head: qy(-0.35 * e) };
+      hang(rot, 0.02, 0.12);
+      return { rot };
+    }, false),
+    Crawl: () => make('Crawl', 1.4, 16, (ph) => {
+      const w = ph * Math.PI * 2;
+      const rot = { Hips: qx(1.25), Head: qx(-0.9) };
+      for (const [side, off] of [['Left', 0], ['Right', Math.PI]]) {
+        const s = Math.sin(w + off);
+        // arms reach down to the floor in front, legs trail behind
+        rot[side + 'Arm'] = qx(-1.25 - 0.5 * s).multiply(qz(side === 'Left' ? -0.1 : 0.1));
+        rot[side + 'ForeArm'] = qx(-0.2 - 0.3 * Math.max(0, -s));
+        legPose(rot, side, 0.15 * s, 0.5 + 0.4 * Math.max(0, Math.cos(w + off)), 0.2);
+      }
+      return { rot, hipsY: -0.52 + 0.02 * Math.cos(2 * w) };
+    }),
+    Fade: () => make('Fade', 4, 16, (ph) => {
+      const e = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2);
+      const rot = { Head: qx(0.12 * e), Spine1: qx(0.03 * e) };
+      hang(rot, 0.1 * e, 0.1 + 0.2 * e);
+      return { rot, hipsY: -0.004 * e };
+    }),
+    CheckWatch: () => make('CheckWatch', 3, 12, (ph) => {
+      const e = pulse(ph, 0.25, 0.7);
+      const rot = { Head: qx(0.3 * e), Spine1: qx(0.03 * e) };
+      armPose(rot, 'Left', 0.6 * e, 0.12 + 1.9 * e);
+      armPose(rot, 'Right', 0.02, 0.12);
+      return { rot };
+    }),
+    LookAround: () => make('LookAround', 5, 20, (ph) => {
+      const w = Math.sin(ph * Math.PI * 2);
+      const rot = { Head: qy(0.8 * w), Neck: qy(0.2 * w), Spine2: qy(0.15 * w), Spine1: qx(0.01) };
+      hang(rot, 0.02, 0.12);
+      return { rot };
+    }),
+    LookLeftRight: () => make('LookLeftRight', 3, 12, (ph) => {
+      const w = Math.max(-1, Math.min(1, 2 * Math.sin(ph * Math.PI * 2)));
+      const rot = { Head: qy(0.8 * w), Neck: qy(0.2 * w) };
+      hang(rot, 0.02, 0.12);
+      return { rot };
+    }),
+    Mop: () => make('Mop', 2, 16, (ph) => {
+      const w = ph * Math.PI * 2;
+      const rot = { Spine1: qx(0.3).multiply(qy(0.3 * Math.sin(w))), Spine2: qy(0.2 * Math.sin(w)), Head: qx(0.15) };
+      armPose(rot, 'Left', 0.7 + 0.15 * Math.sin(2 * w), 0.5);
+      armPose(rot, 'Right', 0.7 - 0.15 * Math.sin(2 * w), 0.5);
+      legPose(rot, 'Left', 0.15 * Math.sin(w), 0.15, 0);
+      legPose(rot, 'Right', -0.15 * Math.sin(w), 0.15, 0);
+      return { rot };
+    }),
+    UseMachine: () => make('UseMachine', 3, 18, (ph) => {
+      const w = ph * Math.PI * 2;
+      const rot = { Head: qx(0.18), Spine1: qx(0.04) };
+      armPose(rot, 'Left', 0.9, 1.1);
+      armPose(rot, 'Right', 0.95 + 0.12 * Math.max(0, Math.sin(3 * w)), 1.0);
+      return { rot };
+    }),
+    PhoneCall: () => make('PhoneCall', 4, 16, (ph) => {
+      const a = Math.sin(ph * Math.PI * 2);
+      const rot = { Head: qz(-0.12).multiply(qy(0.1 * a)), Spine1: qx(0.015 * a) };
+      armPose(rot, 'Right', 0.35, 2.35);
+      armPose(rot, 'Left', 0.02, 0.12);
+      return { rot };
+    }),
+    LookAtMap: () => make('LookAtMap', 5, 20, (ph) => {
+      const w = Math.sin(ph * Math.PI * 2);
+      const rot = { Head: qx(-0.12).multiply(qy(0.25 * w)), Spine1: qx(-0.02) };
+      armPose(rot, 'Right', 0.5, 1.9);
+      armPose(rot, 'Left', 0.02, 0.12);
+      return { rot };
+    }),
+  };
+  const out = [idle, walk, run, turn];
+  for (const name of extraNames) {
+    if (!extras[name]) throw new Error(`unknown clip ${name}`);
+    out.push(extras[name]());
+  }
+  return out;
 }
 
 export function paletteColors(palette) {

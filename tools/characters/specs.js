@@ -2,10 +2,10 @@
 // Every character uses the same skeleton and base body from generator.js; only skin, hair, clothes
 // and accessories differ. Left side = +X, front = +Z.
 
-const SHOE_SOLE = '#1c1816';
+export const SHOE_SOLE = '#1c1816';
 
 /** Sleeves (upper arm + forearm) in one colour, optional cuff colour. */
-function sleeves(c, color, opts = {}) {
+export function sleeves(c, color, opts = {}) {
   const { r0 = 0.062, r1 = 0.056, r2 = 0.05, cuff = null, group = 'Top' } = opts;
   c.sides((s, side) => {
     c.add(group, c.limb([0.19 * s, 1.45, 0], [0.335 * s, 1.2, 0], r0, r1, 8), `${side}Arm`, color);
@@ -15,7 +15,7 @@ function sleeves(c, color, opts = {}) {
 }
 
 /** Pants: pelvis, thighs and shins. */
-function pants(c, color, opts = {}) {
+export function pants(c, color, opts = {}) {
   const { thigh = 0.1, knee = 0.085, ankle = 0.075, hemY = 0.1, pocket = null } = opts;
   c.add('Bottom', c.box(0.34, 0.18, 0.22, 0, 0.95, 0), 'Hips', color);
   c.sides((s, side) => {
@@ -26,7 +26,7 @@ function pants(c, color, opts = {}) {
 }
 
 /** Boots: shaft + shoe body + sole. */
-function boots(c, color, opts = {}) {
+export function boots(c, color, opts = {}) {
   const { shaftTop = 0.24, sole = SHOE_SOLE } = opts;
   c.sides((s, side) => {
     c.add('Shoes', c.limb([0.1 * s, 0.1, 0], [0.098 * s, shaftTop, 0], 0.06, 0.063, 8), `${side}Leg`, color);
@@ -36,7 +36,7 @@ function boots(c, color, opts = {}) {
 }
 
 /** Fingerless gloves: cover the palm, leave the fingertips in skin colour. */
-function gloves(c, color) {
+export function gloves(c, color) {
   c.sides((s, side) => {
     c.add('Top', c.box(0.068, 0.058, 0.042, 0.482 * s, 0.958, 0, [0, 0, -0.5 * s]), `${side}Hand`, color);
   });
