@@ -22,6 +22,10 @@ export const AMBIENT_SOUNDS: readonly AmbientSoundDef[] = [
   { id: 'AMB07', name: 'Door creak and rattle', duration: 2.5 },
   { id: 'AMB08', name: 'Train departure', duration: 9 },
   { id: 'AMB09', name: 'Presence', duration: 2.2 },
+  { id: 'AMB10', name: 'Ghost whisper (noticed)', duration: 2.4 },
+  { id: 'AMB11', name: 'Ghost music-box lullaby (noticed)', duration: 3 },
+  { id: 'AMB12', name: 'Ghost scrape (noticed)', duration: 2.2 },
+  { id: 'AMB13', name: 'Ghost sting (noticed)', duration: 2.6 },
 ];
 
 const TWO_PI = Math.PI * 2;
@@ -63,6 +67,9 @@ export function renderAmbientSamples(id: string, sampleRate: number): Float32Arr
   if (id === 'AMB05') for (let t = 0.3; t < 5.3; t += 0.58 + rng.next() * 0.14) steps.push(t);
   const syll: number[] = [];
   if (id === 'AMB02') for (let t = 1.2; t < 3.7; t += 0.16 + rng.next() * 0.14) syll.push(t);
+
+  const whisper: number[] = [];
+  if (id === 'AMB10') for (let t = 0.15; t < 1.9; t += 0.2 + rng.next() * 0.22) whisper.push(t);
 
   let lp = 0;
   let lp2 = 0;
@@ -159,6 +166,42 @@ export function renderAmbientSamples(id: string, sampleRate: number): Float32Arr
         const env = smooth(t, 0, 0.9) * (1 - smooth(t, 1.2, 2.2));
         lp += 0.02 * (noise() - lp);
         v = (Math.sin(TWO_PI * 46 * t) + Math.sin(TWO_PI * 49.5 * t) + lp * 6) * env;
+        break;
+      }
+      case 'AMB10': {
+        // a breathy whisper: bursts of band-passed noise shaped like syllables
+        let env = 0;
+        for (const s of whisper) env = Math.max(env, Math.exp(-Math.pow((t - s) / 0.09, 2)));
+        const x = noise();
+        const a = band1.run(x);
+        const b = band2.run(x);
+        v = (a.band * 0.6 + b.band * 0.6 + x * 0.05) * env * smooth(t, 0, 0.15) * (1 - smooth(t, 1.9, 2.4));
+        break;
+      }
+      case 'AMB11': {
+        // a slow, slightly out-of-tune music-box phrase that sinks and fades
+        const notes = [659, 587, 523, 494, 440];
+        for (let k = 0; k < notes.length; k++) {
+          const tt = t - k * 0.5;
+          if (tt >= 0) {
+            const f = notes[k]! * (1 - 0.012 * k);
+            v += (Math.sin(TWO_PI * f * tt) + 0.35 * Math.sin(TWO_PI * f * 2.76 * tt)) * Math.exp(-tt * 3.2) * 0.5;
+          }
+        }
+        break;
+      }
+      case 'AMB12': {
+        // something dry dragged across concrete: rough, rising and falling noise
+        lp += 0.35 * (noise() - lp);
+        const drag = Math.pow(Math.sin(Math.PI * smooth(t, 0, 2)), 1.5) * (0.6 + 0.4 * Math.sin(TWO_PI * 5 * t));
+        v = (lp * 1.4 + noise() * 0.25) * drag;
+        break;
+      }
+      case 'AMB13': {
+        // a low cold sting: dissonant tones that swell fast and die away slowly
+        const env = smooth(t, 0, 0.12) * Math.exp(-Math.max(t - 0.12, 0) * 1.4);
+        lp += 0.03 * (noise() - lp);
+        v = (Math.sin(TWO_PI * 55 * t) + Math.sin(TWO_PI * 58.3 * t) + 0.5 * Math.sin(TWO_PI * 311 * t + Math.sin(TWO_PI * 0.7 * t)) * Math.exp(-t * 2) + lp * 4) * env;
         break;
       }
       case 'AMB08': {

@@ -33,7 +33,7 @@ describe('ambient sounds', () => {
   });
   it('is deterministic and uses ids that do not clash with anomaly sounds', () => {
     expect(Array.from(renderAmbientSamples('AMB05', SR).slice(0, 2000))).toEqual(Array.from(renderAmbientSamples('AMB05', SR).slice(0, 2000)));
-    expect(AMBIENT_SOUNDS.every((d) => /^AMB0[1-9]$/.test(d.id))).toBe(true);
+    expect(AMBIENT_SOUNDS.every((d) => /^AMB(0[1-9]|1[0-3])$/.test(d.id))).toBe(true);
     expect(() => renderAmbientSamples('SND003', SR)).toThrow();
   });
 });

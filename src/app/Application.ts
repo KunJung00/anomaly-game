@@ -222,6 +222,7 @@ export class Application {
       root: npcRoot,
       pool: new AmbientCharacterPool(),
       player: () => ({ x: player.position.x, z: player.position.z }),
+      view: () => ({ x: player.position.x, z: player.position.z, yaw: cameraController.yaw }),
       sound: (id, x, z, gain, ref) => {
         atmosphere.playAt(id, x, z, gain, ref);
       },

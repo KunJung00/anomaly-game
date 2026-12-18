@@ -178,7 +178,7 @@ class FakeModel implements NpcModel {
   }
 }
 
-function makeManager(player = { x: 0, z: 0 }) {
+function makeManager(player = { x: 0, z: 0 }, view = { yaw: 0 }) {
   const root = new Group();
   const models: FakeModel[] = [];
   const released: FakeModel[] = [];
@@ -197,9 +197,10 @@ function makeManager(player = { x: 0, z: 0 }) {
       },
     },
     player: () => player,
+    view: () => ({ x: player.x, z: player.z, yaw: view.yaw }),
     sound: (id, x, z) => sounds.push([id, x, z]),
   });
-  return { ghosts, root, models, released, sounds, player };
+  return { ghosts, root, models, released, sounds, player, view };
 }
 const ev = (eventId: string, startInMs = 0, seed = 7): AmbientEvent => ({
   instanceId: 1, roundId: 1, eventId, eventType: getAmbientEvent(eventId)!.eventType, areaId: getAmbientEvent(eventId)!.areas[0]!, triggerPlayerId: 'me', seed, startInMs, durationMs: getAmbientEvent(eventId)!.durationMs,
@@ -239,6 +240,18 @@ describe('GhostManager', () => {
     m.ghosts.update(400);
     expect(m.ghosts.active).toBe(false);
     expect(m.released.length).toBe(1);
+  });
+
+  it('plays its own sound once when the player looks at it, not when looking away', () => {
+    const m = makeManager({ x: 0, z: 10 }, { yaw: Math.PI }); // looking away (+z); the ghost is at (0, 4.4)
+    m.ghosts.start(ev('GE-01'));
+    m.ghosts.update(2000);
+    expect(m.sounds.map((s) => s[0])).toEqual(['AMB09']);
+    m.view.yaw = 0; // now facing the ghost (forward is -z)
+    m.ghosts.update(100);
+    expect(m.sounds.map((s) => s[0])).toEqual(['AMB09', 'AMB13']);
+    m.ghosts.update(100); // only once per event
+    expect(m.sounds.length).toBe(2);
   });
 
   it('uses the profile for fades', () => {
