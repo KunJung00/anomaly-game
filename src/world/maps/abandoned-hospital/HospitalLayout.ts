@@ -49,12 +49,16 @@ export interface DoorDef {
   readonly width: number;
 }
 
+/** Zone that owns a wall's surface style; 'X' is the exterior shell. */
+export type WallZone = ZoneId | 'X';
+
 /** A solid wall run. 'h' runs along x at y = line; 'v' runs along y at x = line. */
 export interface WallRun {
   readonly orient: 'h' | 'v';
   readonly line: number;
   readonly from: number;
   readonly to: number;
+  readonly zone: WallZone;
 }
 
 export interface MarkerDef {
@@ -66,6 +70,8 @@ export interface MarkerDef {
 export const MAP_WIDTH = 96;
 export const MAP_DEPTH = 66;
 export const WALL_HEIGHT = 3.8;
+export const DOOR_HEIGHT = 2.5;
+export const CEILING_THICKNESS = 0.2;
 export const WALL_THICKNESS = 0.3;
 export const DEFAULT_DOOR_WIDTH = 2;
 
@@ -136,14 +142,14 @@ export const CORRIDORS: readonly CorridorDef[] = [
 ];
 
 /** Walls with no room behind them: the strip east of Security Room, closed off from the main corridor. */
-export const EXTRA_WALLS: readonly WallRun[] = [{ orient: 'h', line: 14, from: 84, to: 96 }];
+export const EXTRA_WALLS: readonly WallRun[] = [{ orient: 'h', line: 14, from: 84, to: 96, zone: 'A' }];
 
 /** Outer boundary of the building. The Main Entrance door is cut through the south side by its room. */
 export const BOUNDARY_WALLS: readonly WallRun[] = [
-  { orient: 'h', line: 0, from: 0, to: MAP_WIDTH },
-  { orient: 'h', line: MAP_DEPTH, from: 0, to: MAP_WIDTH },
-  { orient: 'v', line: 0, from: 0, to: MAP_DEPTH },
-  { orient: 'v', line: MAP_WIDTH, from: 0, to: MAP_DEPTH },
+  { orient: 'h', line: 0, from: 0, to: MAP_WIDTH, zone: 'X' },
+  { orient: 'h', line: MAP_DEPTH, from: 0, to: MAP_WIDTH, zone: 'X' },
+  { orient: 'v', line: 0, from: 0, to: MAP_DEPTH, zone: 'X' },
+  { orient: 'v', line: MAP_WIDTH, from: 0, to: MAP_DEPTH, zone: 'X' },
 ];
 
 export const ELEVATOR_SPAWNS: readonly MarkerDef[] = [
@@ -154,7 +160,8 @@ export const ELEVATOR_SPAWNS: readonly MarkerDef[] = [
 ];
 
 export const PLAYER_SPAWNS: readonly MarkerDef[] = [
-  { id: 'P1', x: 58, y: 5 },
+  // P1 sits at x 59.5, not 58: the Main Entrance's east wall stands on x = 58 (y 0 to 6).
+  { id: 'P1', x: 59.5, y: 5 },
   { id: 'P2', x: 62, y: 5 },
   { id: 'P3', x: 58, y: 9 },
   { id: 'P4', x: 62, y: 9 },
@@ -206,20 +213,47 @@ function splitByDoors(run: WallRun): WallRun[] {
   return pieces.filter((p) => p.to - p.from > 0.001);
 }
 
-/** Every solid wall in the map, with door openings already cut. */
+/**
+ * Every solid wall in the map, with door openings already cut. Walls that several rooms share are merged
+ * into one run (the first room that lists the wall decides its zone), so no two wall boxes overlap.
+ */
 export const WALL_RUNS: readonly WallRun[] = (() => {
   const raw: WallRun[] = [];
   for (const r of ROOMS) {
     const { x0, x1, y0, y1 } = r.rect;
     raw.push(
-      { orient: 'h', line: y0, from: x0, to: x1 },
-      { orient: 'h', line: y1, from: x0, to: x1 },
-      { orient: 'v', line: x0, from: y0, to: y1 },
-      { orient: 'v', line: x1, from: y0, to: y1 },
+      { orient: 'h', line: y0, from: x0, to: x1, zone: r.zone },
+      { orient: 'h', line: y1, from: x0, to: x1, zone: r.zone },
+      { orient: 'v', line: x0, from: y0, to: y1, zone: r.zone },
+      { orient: 'v', line: x1, from: y0, to: y1, zone: r.zone },
     );
   }
   raw.push(...EXTRA_WALLS, ...BOUNDARY_WALLS);
-  return raw.flatMap(splitByDoors);
+
+  const lines = new Map<string, WallRun[]>();
+  for (const run of raw) {
+    const key = `${run.orient}:${run.line}`;
+    const list = lines.get(key);
+    if (list) list.push(run);
+    else lines.set(key, [run]);
+  }
+
+  const merged: WallRun[] = [];
+  for (const runs of lines.values()) {
+    const points = [...new Set(runs.flatMap((r) => [r.from, r.to]))].sort((a, b) => a - b);
+    const pieces: WallRun[] = [];
+    for (let i = 0; i + 1 < points.length; i += 1) {
+      const a = points[i];
+      const b = points[i + 1];
+      const owner = runs.find((r) => r.from <= a && r.to >= b);
+      if (!owner) continue;
+      const last = pieces[pieces.length - 1];
+      if (last && last.to === a && last.zone === owner.zone) pieces[pieces.length - 1] = { ...last, to: b };
+      else pieces.push({ orient: owner.orient, line: owner.line, from: a, to: b, zone: owner.zone });
+    }
+    merged.push(...pieces);
+  }
+  return merged.flatMap(splitByDoors);
 })();
 
 /** Name of the room or corridor under a plan position, or null outside the building. */

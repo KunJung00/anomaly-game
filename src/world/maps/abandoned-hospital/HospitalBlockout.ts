@@ -1,8 +1,12 @@
-import { BoxGeometry, Group, HemisphereLight, Mesh, MeshStandardMaterial } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial } from 'three';
 import type { BufferGeometry, Material } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { PhysicsWorld } from '../../../physics/PhysicsWorld';
 import {
+  CEILING_THICKNESS,
   CORRIDORS,
+  DOOR_HEIGHT,
+  DOORS,
   ELEVATOR_SPAWNS,
   PLAYER_SPAWNS,
   ROOMS,
@@ -10,94 +14,111 @@ import {
   WALL_RUNS,
   WALL_THICKNESS,
 } from './HospitalLayout';
-import type { Rect, WallRun, ZoneId } from './HospitalLayout';
+import type { DoorDef, Rect, WallRun } from './HospitalLayout';
+import { HospitalMaterials } from './HospitalMaterials';
+import { HospitalTargets } from './HospitalTargets';
+import { ALL_PROPS } from './HospitalPlacements';
+import { FOOTPRINTS, partsOf } from './HospitalProps';
+import type { MaterialKey, PropPlacement } from './HospitalProps';
 
-/** Muted blockout colour per zone so the zones read apart from above. */
-const ZONE_COLOR: Record<ZoneId, number> = {
-  A: 0x7d8587,
-  B: 0x5f6e66,
-  C: 0x5e7383,
-  D: 0x5d6154,
-  E: 0x3a4753,
-};
-const CORRIDOR_COLOR = 0x6b6e6c;
-const WALL_COLOR = 0x9a9d98;
-const ELEVATOR_COLOR = 0xc9a23a;
-const PLAYER_COLOR = 0x6fb7c4;
+const ENTRANCE_ID = 'MAIN_ENTRANCE';
+
+/** Edge of one render chunk (metres). */
+const CHUNK_SIZE = 24;
+
+/** World size covered by one texture repeat (metres). */
+const TEXTURE_TILE = 2;
 
 /** Plan (x, y) to world (x, z). North is -Z. */
 const worldZ = (y: number): number => -y;
 
 /**
- * HospitalBlockout — builds MAP_002's grey boxes from HospitalLayout data.
- * Every floor and wall gets a fixed Rapier collider, so the player can walk
- * the floor plan and collide with the walls.
+ * HospitalBlockout — builds MAP_002 from the HospitalLayout and HospitalPlacements data: floors, walls with
+ * door openings and lintels, ceilings and every prop. Static boxes are merged per material, so the whole
+ * hospital costs one draw call per material. Every solid box has a fixed Rapier collider.
  *
- * STATUS: BLOCKOUT. No ceilings, props or final materials yet.
+ * The class keeps its Phase 1 name; it now builds the Phase 2 environment (no longer grey boxes).
  */
 export class HospitalBlockout {
   readonly root = new Group();
+  readonly materials = new HospitalMaterials();
+  /** Props that anomalies may change (built as separate objects, not merged). */
+  readonly targets = new HospitalTargets();
 
   private readonly physics: PhysicsWorld;
-  private readonly geometries: BufferGeometry[] = [];
-  private readonly materials: Material[] = [];
+  private readonly showMarkers: boolean;
+  /** Merged per material and per map chunk, so the camera and the flashlight shadow can skip far chunks. */
+  private readonly batches = new Map<string, { material: Material; geometries: BufferGeometry[] }>();
+  private readonly merged: BufferGeometry[] = [];
+  private readonly markerGeometries: BufferGeometry[] = [];
+  private readonly markerMaterials: Material[] = [];
+  private readonly targetGeometries: BufferGeometry[] = [];
 
-  constructor(physics: PhysicsWorld) {
+  /** `showMarkers` draws the elevator and player spawn markers (a debug view; off in normal play). */
+  constructor(physics: PhysicsWorld, showMarkers = false) {
     this.physics = physics;
-    this.root.name = 'AbandonedHospitalBlockout';
+    this.showMarkers = showMarkers;
+    this.root.name = 'AbandonedHospitalGeometry';
     this.buildFloors();
+    this.buildCeilings();
     this.buildWalls();
-    this.buildMarkers();
-    this.buildLighting();
+    this.buildLintels();
+    this.buildProps();
+    this.flush();
+  }
+
+  get drawBatchCount(): number {
+    return this.merged.length;
   }
 
   dispose(): void {
     this.root.removeFromParent();
-    this.geometries.forEach((geometry) => geometry.dispose());
-    this.materials.forEach((material) => material.dispose());
+    this.merged.forEach((g) => g.dispose());
+    this.markerGeometries.forEach((g) => g.dispose());
+    this.targetGeometries.forEach((g) => g.dispose());
+    this.markerMaterials.forEach((m) => m.dispose());
+    this.materials.dispose();
   }
 
   private buildFloors(): void {
-    for (const r of ROOMS) {
-      this.addFloor(r.rect, this.material(ZONE_COLOR[r.zone]));
-    }
-    for (const c of CORRIDORS) {
-      this.addFloor(c.rect, this.material(CORRIDOR_COLOR));
+    // The Main Entrance stands inside Main Lobby's footprint and shares its floor and ceiling.
+    for (const r of ROOMS) if (r.id !== ENTRANCE_ID) this.addFloor(r.rect, this.materials.floor(r.zone));
+    for (const c of CORRIDORS) this.addFloor(c.rect, this.materials.floor('corridor'));
+  }
+
+  private buildCeilings(): void {
+    const y = WALL_HEIGHT + CEILING_THICKNESS / 2;
+    const rects = [...ROOMS.filter((r) => r.id !== ENTRANCE_ID).map((r) => r.rect), ...CORRIDORS.map((c) => c.rect)];
+    for (const rect of rects) {
+      const sizeX = rect.x1 - rect.x0;
+      const sizeZ = rect.y1 - rect.y0;
+      this.addBox((rect.x0 + rect.x1) / 2, y, worldZ((rect.y0 + rect.y1) / 2), sizeX, CEILING_THICKNESS, sizeZ, this.materials.ceiling, true);
     }
   }
 
   private buildWalls(): void {
-    const wallMaterial = this.material(WALL_COLOR);
-    for (const run of WALL_RUNS) {
-      this.addWall(run, wallMaterial);
-    }
+    for (const run of WALL_RUNS) this.addWall(run);
   }
 
-  private buildMarkers(): void {
-    const elevatorMaterial = this.material(ELEVATOR_COLOR);
-    for (const e of ELEVATOR_SPAWNS) {
-      this.addMarker(e.x, e.y, 1.2, elevatorMaterial);
-    }
-    const playerMaterial = this.material(PLAYER_COLOR);
-    for (const p of PLAYER_SPAWNS) {
-      this.addMarker(p.x, p.y, 0.4, playerMaterial);
-    }
+  /** The wall above every door opening, so a door is a real door and not a slot to the ceiling. */
+  private buildLintels(): void {
+    const height = WALL_HEIGHT - DOOR_HEIGHT;
+    const cy = DOOR_HEIGHT + height / 2;
+    for (const door of DOORS) this.addLintel(door, cy, height);
   }
 
-  private buildLighting(): void {
-    // Dim fill so the blockout can be read. Flashlight lighting replaces this later.
-    this.root.add(new HemisphereLight(0x8fa3a8, 0x101214, 0.6));
+  private buildProps(): void {
+    for (const p of ALL_PROPS) this.addProp(p);
   }
 
   private addFloor(r: Rect, material: Material): void {
     const sizeX = r.x1 - r.x0;
     const sizeZ = r.y1 - r.y0;
-    const centerX = (r.x0 + r.x1) / 2;
-    const centerZ = worldZ((r.y0 + r.y1) / 2);
-    this.addBox(centerX, -0.25, centerZ, sizeX, 0.5, sizeZ, material, true);
+    this.addBox((r.x0 + r.x1) / 2, -0.25, worldZ((r.y0 + r.y1) / 2), sizeX, 0.5, sizeZ, material, true);
   }
 
-  private addWall(run: WallRun, material: Material): void {
+  private addWall(run: WallRun): void {
+    const material = this.materials.wall(run.zone);
     const length = run.to - run.from;
     const mid = (run.from + run.to) / 2;
     if (run.orient === 'h') {
@@ -107,37 +128,209 @@ export class HospitalBlockout {
     }
   }
 
-  /** Small visual marker. Markers are not colliders, so the player walks through them. */
-  private addMarker(x: number, y: number, height: number, material: Material): void {
-    this.addBox(x, height / 2, worldZ(y), 0.6, height, 0.6, material, false);
+  private addLintel(door: DoorDef, cy: number, height: number): void {
+    const material = this.materials.lintel;
+    if (door.orient === 'h') {
+      this.addBox(door.center, cy, worldZ(door.line), door.width, height, WALL_THICKNESS, material, true);
+    } else {
+      this.addBox(door.line, cy, worldZ(door.center), WALL_THICKNESS, height, door.width, material, true);
+    }
   }
 
-  private addBox(
-    cx: number,
-    cy: number,
-    cz: number,
-    sx: number,
-    sy: number,
-    sz: number,
-    material: Material,
-    collide: boolean,
-  ): void {
-    const geometry = new BoxGeometry(sx, sy, sz);
-    this.geometries.push(geometry);
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(cx, cy, cz);
-    this.root.add(mesh);
-    if (collide) {
+  private addProp(p: PropPlacement): void {
+    if (p.target) {
+      this.addTargetProp(p, p.target);
+      return;
+    }
+    const fp = FOOTPRINTS[p.kind];
+    const cos = Math.cos(p.rot);
+    const sin = Math.sin(p.rot);
+    for (const part of partsOf(p.kind, p.variant)) {
+      // Local (u, v) to plan, then to world (x, -y). A plan angle is a positive rotation about the world Y axis.
+      const px = p.x + part.cu * cos - part.cv * sin;
+      const py = p.y + part.cu * sin + part.cv * cos;
+      const geometry = new BoxGeometry(part.su, part.sh, part.sv);
+      geometry.rotateY(p.rot);
+      geometry.translate(px, p.lift + part.ch, worldZ(py));
+      this.queue(this.materialFor(part.m), geometry);
+    }
+    if (fp.collide) {
+      const half = p.rot / 2;
       const R = this.physics.rapier;
       this.physics.world.createCollider(
-        R.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(cx, cy, cz),
+        R.ColliderDesc.cuboid(fp.w / 2, fp.h / 2, fp.d / 2)
+          .setTranslation(p.x, p.lift + fp.h / 2, worldZ(p.y))
+          .setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }),
       );
     }
   }
 
-  private material(color: number): Material {
-    const material = new MeshStandardMaterial({ color, roughness: 0.9 });
-    this.materials.push(material);
+  /** A prop an anomaly can change: its own object (one mesh per material) and its own collider. */
+  private addTargetProp(p: PropPlacement, targetId: string): void {
+    const fp = FOOTPRINTS[p.kind];
+    const group = new Group();
+    group.name = targetId;
+    group.position.set(p.x, p.lift, worldZ(p.y));
+    group.rotation.y = p.rot;
+    const byMaterial = new Map<MaterialKey, BufferGeometry[]>();
+    for (const part of partsOf(p.kind, p.variant)) {
+      const geometry = new BoxGeometry(part.su, part.sh, part.sv);
+      geometry.translate(part.cu, part.ch, -part.cv);
+      const list = byMaterial.get(part.m);
+      if (list) list.push(geometry);
+      else byMaterial.set(part.m, [geometry]);
+    }
+    for (const [key, geometries] of byMaterial) {
+      const merged = mergeGeometries(geometries, false);
+      geometries.forEach((g) => g.dispose());
+      if (!merged) continue;
+      this.targetGeometries.push(merged);
+      const mesh = new Mesh(merged, this.materialFor(key));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    this.root.add(group);
+    let collider = null;
+    if (fp.collide) {
+      const half = p.rot / 2;
+      const R = this.physics.rapier;
+      collider = this.physics.world.createCollider(
+        R.ColliderDesc.cuboid(fp.w / 2, fp.h / 2, fp.d / 2)
+          .setTranslation(p.x, p.lift + fp.h / 2, worldZ(p.y))
+          .setRotation({ x: 0, y: Math.sin(half), z: 0, w: Math.cos(half) }),
+      );
+    }
+    this.targets.register({
+      id: targetId,
+      object: group,
+      collider,
+      home: { x: p.x, y: p.lift, z: worldZ(p.y), yaw: p.rot },
+      extra: p.hidden ?? false,
+    });
+  }
+
+  private materialFor(key: MaterialKey): Material {
+    const m = this.materials;
+    switch (key) {
+      case 'steel':
+        return m.steel;
+      case 'rust':
+        return m.rust;
+      case 'wood':
+        return m.wood;
+      case 'plastic':
+        return m.plastic;
+      case 'fabric':
+        return m.fabric;
+      case 'fabricStained':
+        return m.fabricStained;
+      case 'curtain':
+        return m.curtain;
+      case 'paper':
+        return m.paper;
+      case 'cardboard':
+        return m.cardboard;
+      case 'locker':
+        return m.locker;
+      case 'white':
+        return m.white;
+      case 'dark':
+        return m.dark;
+      case 'glass':
+        return m.glass;
+      case 'mirror':
+        return m.mirror;
+      case 'screen':
+        return m.screen;
+      case 'exitSign':
+        return m.exitSign;
+      case 'indicator':
+        return m.indicator;
+    }
+  }
+
+  /** Queue a box for merged rendering and (optionally) create its collider. */
+  private addBox(cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, material: Material, collide: boolean): void {
+    const geometry = new BoxGeometry(sx, sy, sz);
+    scaleBoxUVs(geometry, sx, sy, sz);
+    geometry.translate(cx, cy, cz);
+    this.queue(material, geometry);
+    if (collide) {
+      const R = this.physics.rapier;
+      this.physics.world.createCollider(R.ColliderDesc.cuboid(sx / 2, sy / 2, sz / 2).setTranslation(cx, cy, cz));
+    }
+  }
+
+  private queue(material: Material, geometry: BufferGeometry): void {
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    const cx = box ? Math.floor((box.min.x + box.max.x) / 2 / CHUNK_SIZE) : 0;
+    const cz = box ? Math.floor((box.min.z + box.max.z) / 2 / CHUNK_SIZE) : 0;
+    const key = `${material.uuid}|${cx}|${cz}`;
+    const entry = this.batches.get(key);
+    if (entry) entry.geometries.push(geometry);
+    else this.batches.set(key, { material, geometries: [geometry] });
+  }
+
+  /** Merge queued boxes into one mesh per material. */
+  private flush(): void {
+    for (const { material, geometries } of this.batches.values()) {
+      const geometry = mergeGeometries(geometries, false);
+      geometries.forEach((g) => g.dispose());
+      if (!geometry) continue;
+      this.merged.push(geometry);
+      const mesh = new Mesh(geometry, material);
+      mesh.name = `hospital_batch_${this.merged.length}`;
+      // Everything casts and receives the flashlight's shadows, except see-through glass and light leaks.
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      this.root.add(mesh);
+    }
+    this.batches.clear();
+    if (this.showMarkers) this.addMarkers();
+  }
+
+  /** Spawn markers: gold for the four elevator spawns, blue for the four player spawns. Visual only. */
+  private addMarkers(): void {
+    const elevator = this.markerMaterial(0xc9a23a);
+    for (const e of ELEVATOR_SPAWNS) this.addMarker(e.x, e.y, 0.1, elevator);
+    const player = this.markerMaterial(0x6fb7c4);
+    for (const p of PLAYER_SPAWNS) this.addMarker(p.x, p.y, 0.05, player);
+  }
+
+  private addMarker(x: number, y: number, height: number, material: Material): void {
+    const geometry = new BoxGeometry(0.6, height, 0.6);
+    this.markerGeometries.push(geometry);
+    const mesh = new Mesh(geometry, material);
+    mesh.position.set(x, height / 2, worldZ(y));
+    this.root.add(mesh);
+  }
+
+  private markerMaterial(color: number): Material {
+    const material = new MeshBasicMaterial({ color });
+    this.markerMaterials.push(material);
     return material;
   }
+}
+
+/** Scale the UVs of a box so a texture repeats once per TEXTURE_TILE metres on every face. */
+function scaleBoxUVs(geometry: BoxGeometry, sx: number, sy: number, sz: number): void {
+  const uv = geometry.attributes.uv;
+  if (!uv) return;
+  const faceSizes: ReadonlyArray<readonly [number, number]> = [
+    [sz, sy],
+    [sz, sy],
+    [sx, sz],
+    [sx, sz],
+    [sx, sy],
+    [sx, sy],
+  ];
+  faceSizes.forEach(([w, h], face) => {
+    for (let v = 0; v < 4; v += 1) {
+      const i = face * 4 + v;
+      uv.setXY(i, (uv.getX(i) * w) / TEXTURE_TILE, (uv.getY(i) * h) / TEXTURE_TILE);
+    }
+  });
+  uv.needsUpdate = true;
 }

@@ -1,6 +1,6 @@
 # LEVEL DESIGN — MAP_002 Abandoned Hospital
 
-Status: **Phase 1 (floor plan) approved and built as a grey-box blockout (`?map=hospital`, source of truth in `src/world/maps/abandoned-hospital/HospitalLayout.ts`). Phase 2 (environment) direction drafted, pending review. Round logic, ghosts, elevator and flashlight are not implemented.**
+Status: **Phases 1 to 7 implemented for one player (`?map=hospital`). Multiplayer server integration for MAP_002 is not done. See section 12.**
 This document consolidates the design decisions made so far. It is the reference for the next implementation phases.
 
 Decisions are marked:
@@ -97,7 +97,7 @@ Four points on the east side of Main Lobby, at least 20 m from every elevator sp
 
 | ID | Position (x, y) |
 |---|---|
-| P1 | 58, 5 |
+| P1 | 59.5, 5 (moved from 58: the Main Entrance's east wall stands on x = 58) |
 | P2 | 62, 5 |
 | P3 | 58, 9 |
 | P4 | 62, 9 |
@@ -330,3 +330,46 @@ Never explain the story directly.
 4. Phase 4 ghosts: finalise models and behaviours after O-3.
 5. Phase 5–6: ghost event system and elevator, following sections 5 and 6.
 6. Phase 7: test lighting and shadow performance with 4 players (O-5).
+
+---
+
+## 12. Implementation status (Phases 2 to 7)
+
+Run it with `npm run dev` and open `?map=hospital`. Useful extras: `&markers=1` (draw the elevator and spawn markers),
+`&seed=N` (rules seed), `&ghostSeed=N` (ghost events), `&test=1` (exposes `window.__hospital` for scripted checks).
+Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vote, Enter restart after a finished session.
+
+### 12.1 What exists
+
+| Phase | Built | Where |
+|---|---|---|
+| 2 Environment | Floors, walls with door openings and lintels, ceilings, 30 rooms of props, zone materials, ceiling tubes, a pool of 6 point lights, light leaking out of lit rooms, ajar door leaves | `src/world/maps/abandoned-hospital/` |
+| 3 Flashlight | Hybrid beam (narrow shadow-casting spot plus a wide soft spot), cold light, 12 m range, malfunction logic (random, ghost proximity, scripted), single-press recovery with a quick-tap hand animation | `src/player/Flashlight*.ts` |
+| 4 Ghosts | Ten low-poly models with distinct silhouettes | `src/hospital/ghosts/GhostModels.ts` |
+| 5 Events | Scheduler (45 to 75 s gap, 30 s cooldown per ghost), the behaviours of section 6.1a, atmosphere effects, haunt queue | `src/hospital/ghosts/` |
+| 6 Elevator | One elevator at one of four places per round, sliding door, Floor 1 / Floor 2 panel, majority vote, tie rules, result text, 10 s countdown, rounds through the existing RoundManager | `src/hospital/elevator/`, `src/hospital/HospitalGame.ts`, `HospitalElevator.ts` |
+| 7 Testing | About 100 new unit tests for the layout, props, anomalies, vote, ghosts and flashlight, plus scripted browser runs | `tests/unit/` |
+
+### 12.2 Choices made while building (adjust any of them)
+
+- **Elevator shape:** a freestanding 2.4 x 2.4 m cab inside the room at the approved spot, door facing the room's entrance.
+- **Vote timer:** the 15 s starts at the first vote. When every player has voted, at most 3 s remain (so a solo player is not kept waiting). Votes can change until it ends.
+- **Haunt after a tie:** the haunted player sees a close ghost 4 s into the next round (not on the result screen). Only that player sees it; it never changes the result.
+- **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. A ghost can make them swing; they never block anyone.
+- **Spawn P1** moved from (58, 5) to (59.5, 5): the Main Entrance's east wall stands on x = 58.
+- **Starter anomalies:** 20 object anomalies (missing, turned, or added in a corridor) in `HospitalAnomalies.ts`. The master design left anomaly targets undefined, so this set is a draft for the owner to review or replace.
+- **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
+- **Sounds:** ghost sounds reuse the procedural ambient sounds (AMB03 to AMB13). The elevator's direction-C sound (detuned button and door, hum with whispers) is **not** built yet.
+
+### 12.3 Not done
+
+- **Multiplayer for MAP_002.** The pure parts are shared-ready (vote, scheduler, elevator choice are deterministic from seeds and have no DOM or three.js), but `RoomServer` and the message protocol still only know MAP_001. Server-authoritative ghost events, the shared elevator choice and the shared vote still need server work.
+- **Elevator sound (direction C)** and final ghost audio (O-7).
+- **Dynamic shadow fallback (O-5):** no fallback was needed or applied. Full dynamic shadows are on.
+- **Real-hardware performance.** The numbers below come from a software-rendered headless browser, so the frame rate was not measured.
+
+### 12.4 Performance notes (scene statistics, `?map=hospital`)
+
+About 544 meshes (merged per material and per 24 m chunk), about 27,600 triangles, 8 lights of which at most 6 point lights plus the flashlight are live,
+one shadow-casting light (the flashlight spot). Ghost models are pooled. If a real GPU struggles, the options in O-5 are ready
+(limit shadow casters by distance, lower the shadow-map size, drop small props as casters). Any of them changes the approved look, so ask first.

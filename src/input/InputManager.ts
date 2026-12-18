@@ -8,7 +8,9 @@ export type InputAction =
   | 'pause'
   | 'decideAnomaly'
   | 'decideNormal'
-  | 'confirm';
+  | 'confirm'
+  | 'flashlightTap'
+  | 'interact';
 
 /** Action -> KeyboardEvent.code bindings (layout independent). */
 const DEFAULT_BINDINGS: Record<InputAction, readonly string[]> = {
@@ -22,6 +24,8 @@ const DEFAULT_BINDINGS: Record<InputAction, readonly string[]> = {
   decideAnomaly: ['Digit1', 'Numpad1'],
   decideNormal: ['Digit2', 'Numpad2'],
   confirm: ['Enter', 'NumpadEnter'],
+  flashlightTap: ['KeyF'],
+  interact: ['KeyE'],
 };
 
 /** Keys whose browser default behaviour must be suppressed while playing. */

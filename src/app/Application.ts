@@ -13,6 +13,9 @@ import type { GameMap } from '../world/GameMap';
 import { GreyboxEnvironment } from '../world/GreyboxEnvironment';
 import { AbandonedStation } from '../world/maps/abandoned-station/AbandonedStation';
 import { AbandonedHospital } from '../world/maps/abandoned-hospital/AbandonedHospital';
+import { Flashlight } from '../player/Flashlight';
+import { HospitalGame, LOCAL_PLAYER } from '../hospital/HospitalGame';
+import { GhostDirector } from '../hospital/ghosts/GhostDirector';
 import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
@@ -77,6 +80,13 @@ export class Application {
   private readonly root: HTMLElement;
   private readonly renderer: Renderer;
   private revealShot: ((anomalyId: string) => string | null) | null = null;
+  /** MAP_002 only: the player's flashlight and its "press F" hint. */
+  private flashlight: Flashlight | null = null;
+  private flashlightHint: HTMLElement | null = null;
+  /** MAP_002 only: rounds, anomalies and the elevator decision. */
+  private hospitalGame: HospitalGame | null = null;
+  /** MAP_002 only: ghost events (atmosphere, separate from the anomaly system). */
+  private ghostDirector: GhostDirector | null = null;
   private readonly sceneManager: SceneManager;
   private readonly camera: PerspectiveCamera;
   private readonly loop: GameLoop;
@@ -117,6 +127,14 @@ export class Application {
           : new AbandonedStation(physics);
     const spawn = new Vector3(environment.spawn.x, environment.spawn.y, environment.spawn.z);
     const player = new PlayerController(physics, spawn);
+    let flashlight: Flashlight | null = null;
+    if (environment instanceof AbandonedHospital) {
+      environment.bindPlayer(() => ({ x: player.position.x, y: -player.position.z }));
+      flashlight = new Flashlight();
+      this.sceneManager.add(flashlight.root);
+      this.flashlight = flashlight;
+      this.flashlightHint = createFlashlightHint(this.root);
+    }
     physics.syncQueries();
 
     const input = new InputManager(this.renderer.canvas);
@@ -134,6 +152,24 @@ export class Application {
     const debug = new DebugOverlay(this.root);
 
     cameraController.update(0, player.renderPosition, player.collider);
+    if (environment instanceof AbandonedHospital) {
+      const rules = rulesFromUrl(new URLSearchParams(window.location.search));
+      this.hospitalGame = new HospitalGame(this.root, environment, rules, {
+        teleportPlayerToSpawn: () => {
+          player.teleport(environment.spawn.x, environment.spawn.y, environment.spawn.z, 0);
+          cameraController.yaw = 0;
+          cameraController.update(0, player.renderPosition, player.collider);
+        },
+        playerPlan: () => ({ x: player.position.x, y: -player.position.z }),
+        // The director is created below, once the audio exists; the hooks look it up when they run.
+        haunt: (id) => this.ghostDirector?.queueHaunt(id),
+        roundStarted: () => this.ghostDirector?.resetRound(),
+      });
+      // Test hook (only with ?test=1), like the MAP_001 hooks below.
+      if (new URLSearchParams(window.location.search).get('test') === '1') {
+        (window as unknown as Record<string, unknown>).__hospital = { game: this.hospitalGame, map: environment, player, flashlight: this.flashlight, camera: cameraController };
+      }
+    }
     const audio = new AudioSystem();
     let game: GameController | null = null;
     if (environment instanceof AbandonedStation) {
@@ -252,6 +288,44 @@ export class Application {
       (window as unknown as Record<string, unknown>).__npcs = npcs;
       (window as unknown as Record<string, unknown>).__ghosts = ghosts;
       (window as unknown as Record<string, unknown>).__ambientCharacters = { AmbientCharacterModel, AmbientCharacterPool };
+    }
+
+    if (environment instanceof AbandonedHospital && this.hospitalGame && flashlight) {
+      const hospital = environment;
+      const game = this.hospitalGame;
+      const light = flashlight;
+      const sounds = new AtmosphereManager({
+        lighting: null,
+        audio,
+        pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z }),
+        areaCenter: () => null,
+      });
+      const director = new GhostDirector({
+        world: { lighting: hospital.lighting, doors: hospital.doors, equipment: hospital.equipment, shadows: hospital.shadows },
+        flashlight: light.state,
+        sound: (soundId, x, y, gain, ref) => {
+          sounds.playAt(soundId, x, -y, gain, ref);
+        },
+        // Plan position and bearing (0 = north, PI/2 = east): the camera looks along (-sin yaw, -cos yaw) in the world.
+        observer: () => ({ x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw, beamLevel: light.level }),
+        localPlayerId: LOCAL_PLAYER,
+        exploring: () => game.currentPhase === 'exploring',
+        seed: (new URLSearchParams(window.location.search).get('ghostSeed') ? Number(new URLSearchParams(window.location.search).get('ghostSeed')) : Math.floor(Math.random() * 0x100000000)) >>> 0,
+      });
+      this.ghostDirector = director;
+      this.sceneManager.add(director.root);
+      // Sound is only allowed after a user gesture; the first click or key press is that gesture.
+      const unlock = (): void => {
+        audio.unlock();
+        audio.setPaused(false);
+        window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('keydown', unlock);
+      };
+      window.addEventListener('pointerdown', unlock);
+      window.addEventListener('keydown', unlock);
+      if (new URLSearchParams(window.location.search).get('test') === '1') {
+        ((window as unknown as Record<string, unknown>).__hospital as Record<string, unknown>).ghosts = director;
+      }
     }
 
     let menu: MenuSystem | null = null;
@@ -437,6 +511,14 @@ export class Application {
       environment.dispose();
       physics.dispose();
       hint.remove();
+      this.ghostDirector?.dispose();
+      this.ghostDirector = null;
+      this.hospitalGame?.dispose();
+      this.hospitalGame = null;
+      this.flashlight?.dispose();
+      this.flashlightHint?.remove();
+      this.flashlight = null;
+      this.flashlightHint = null;
       this.session = null;
     }
     this.sceneManager.dispose();
@@ -472,6 +554,12 @@ export class Application {
     player.interpolate(physics.alpha);
     player.animate(time.delta);
     cameraController.update(time.delta, player.renderPosition, player.collider);
+    this.hospitalGame?.update(time.delta, input);
+    this.ghostDirector?.update(time.delta);
+    if (this.flashlight) {
+      this.flashlight.update(time.delta, this.camera, player.renderPosition, this.ghostDirector?.nearestGhostDistance() ?? null, input.wasPressed('flashlightTap'));
+      if (this.flashlightHint) this.flashlightHint.style.opacity = this.flashlight.state.needsRecovery ? '1' : '0';
+    }
 
     if (input.wasPressed('toggleDebug')) {
       debug.toggle();
@@ -571,4 +659,15 @@ function rulesFromUrl(params: URLSearchParams): GameRules {
 function ambientSeed(): number {
   const fixed = Number(new URLSearchParams(window.location.search).get('ambientSeed'));
   return Number.isFinite(fixed) && fixed !== 0 ? fixed >>> 0 : Math.floor(Math.random() * 0x100000000) >>> 0;
+}
+
+/** "Press F" hint shown while the flashlight is off and waits for the recovery press. */
+function createFlashlightHint(parent: HTMLElement): HTMLElement {
+  const el = document.createElement('div');
+  el.textContent = 'Flashlight out \u2014 press F to tap it';
+  el.style.cssText =
+    'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);padding:6px 14px;background:rgba(10,14,16,0.7);' +
+    'color:#bcd0d6;font:14px sans-serif;border-radius:4px;pointer-events:none;opacity:0;transition:opacity 0.2s;z-index:5;';
+  parent.appendChild(el);
+  return el;
 }
