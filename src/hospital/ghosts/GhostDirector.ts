@@ -24,7 +24,13 @@ export interface GhostDirectorDeps {
   sound?: (soundId: string, x: number, y: number, gain: number, refDistance: number) => void;
   /** The local player: plan position, the bearing of the camera, and the flashlight level. */
   observer(): ObserverState;
-  localPlayerId: string;
+  /** Id of the local player: a name, or a function when the id is only known after joining a room. */
+  localPlayerId: string | (() => string);
+  /**
+   * Events come from the server (multiplayer): this director then never schedules by itself and never makes its own
+   * haunts. Start them with `start(event, elapsedSeconds)`.
+   */
+  external?: boolean;
   /** The round is in its exploring phase (events only start then). */
   exploring(): boolean;
   seed: number;
@@ -59,12 +65,25 @@ export class GhostDirector {
   private readonly running: Running[] = [];
   private readonly free = new Map<GhostId, GhostModel[]>();
   private clock = 0;
+  private external: boolean;
   private readonly hauntQueue: Array<{ playerId: string; delay: number }> = [];
+
+  private get localId(): string {
+    const id = this.deps.localPlayerId;
+    return typeof id === 'function' ? id() : id;
+  }
 
   constructor(deps: GhostDirectorDeps) {
     this.deps = deps;
+    this.external = deps.external ?? false;
     this.root.name = 'AbandonedHospitalGhosts';
     this.scheduler = new GhostScheduler(deps.seed);
+  }
+
+  /** Switch between local scheduling (single player) and events that come from the server (multiplayer). */
+  setExternal(external: boolean): void {
+    this.external = external;
+    this.hauntQueue.length = 0;
   }
 
   /** Ghosts on stage right now. */
@@ -100,33 +119,37 @@ export class GhostDirector {
    * (the result screen is no place for it) and only that player sees it.
    */
   queueHaunt(playerId: string, delaySeconds = 4): void {
-    if (playerId === this.deps.localPlayerId) this.hauntQueue.push({ playerId, delay: delaySeconds });
+    if (!this.external && playerId === this.localId) this.hauntQueue.push({ playerId, delay: delaySeconds });
   }
 
   /** A close ghost for one player alone, right now. */
   haunt(playerId: string): void {
-    if (playerId !== this.deps.localPlayerId) return; // only that client plays it
+    if (this.external || playerId !== this.localId) return; // only that client plays it; in multiplayer the server decides
     const o = this.deps.observer();
     const event = this.scheduler.haunt({ id: playerId, x: o.x, y: o.y });
     if (event) this.start(event);
   }
 
-  /** Start a specific event (tests, debug, and events received from a server). */
-  start(event: GhostEvent): void {
-    if (event.forPlayer !== null && event.forPlayer !== this.deps.localPlayerId) return;
+  /** Start a specific event (tests, debug, and events received from a server). `elapsedSeconds` > 0 catches up a late join. */
+  start(event: GhostEvent, elapsedSeconds = 0): void {
+    if (event.forPlayer !== null && event.forPlayer !== this.localId) return;
     const def = GHOST_BY_ID.get(event.ghostId);
     if (!def) return;
     const model = this.acquire(event.ghostId);
     model.setAlpha(0);
     this.root.add(model.root);
-    this.running.push({ actor: new GhostActor(event, def), model, pending: [...def.effects].sort((a, b) => a.at - b.at), alpha: 0 });
+    const actor = new GhostActor(event, def);
+    if (elapsedSeconds > 0) actor.fastForward(elapsedSeconds, this.deps.observer());
+    // Effects that were due before a late joiner arrived are not replayed.
+    const pending = def.effects.filter((e) => e.at > elapsedSeconds).sort((a, b) => a.at - b.at);
+    this.running.push({ actor, model, pending, alpha: 0 });
     this.onEvent?.(event);
   }
 
   update(dt: number): void {
     this.clock += dt;
     const obs = this.deps.observer();
-    if (this.deps.exploring()) {
+    if (this.deps.exploring() && !this.external) {
       for (const h of [...this.hauntQueue]) {
         h.delay -= dt;
         if (h.delay <= 0) {
@@ -134,9 +157,9 @@ export class GhostDirector {
           this.haunt(h.playerId);
         }
       }
-      const event = this.scheduler.update(dt, { exploring: true, players: [{ id: this.deps.localPlayerId, x: obs.x, y: obs.y }] });
+      const event = this.scheduler.update(dt, { exploring: true, players: [{ id: this.localId, x: obs.x, y: obs.y }] });
       if (event) this.start(event);
-    } else if (this.running.length > 0) {
+    } else if (!this.deps.exploring() && this.running.length > 0) {
       for (const r of this.running) r.actor.dismiss();
     }
 

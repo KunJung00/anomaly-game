@@ -266,3 +266,18 @@ export function areaNameAtPlan(x: number, y: number): string | null {
 
 /** Player spawn in plan coordinates (P1, the south-east corner of Main Lobby). */
 export const PLAYER_SPAWN_PLAN = PLAYER_SPAWNS[0];
+
+/**
+ * True when a plan position is inside the building, or within `margin` metres of a room or corridor (doorways and
+ * wall thickness). The multiplayer server uses it to reject positions outside the hospital.
+ */
+export function planInsideBuilding(x: number, y: number, margin = 0.5): boolean {
+  const inside = (r: Rect): boolean => x >= r.x0 - margin && x <= r.x1 + margin && y >= r.y0 - margin && y <= r.y1 + margin;
+  return ROOMS.some((r) => inside(r.rect)) || CORRIDORS.some((c) => inside(c.rect));
+}
+
+/** Where a player stands when a round starts: the four lobby spawns, by the player's place in the room (0 to 3). */
+export function playerSpawnAt(index: number): MarkerDef {
+  const spawn = PLAYER_SPAWNS[((index % PLAYER_SPAWNS.length) + PLAYER_SPAWNS.length) % PLAYER_SPAWNS.length];
+  return spawn as MarkerDef;
+}

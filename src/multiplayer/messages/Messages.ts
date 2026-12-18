@@ -15,6 +15,13 @@ export const MAX_NAME_LENGTH = 16;
 
 export type Choice = 'anomaly' | 'normal';
 
+/** The maps a room can play. A room's map is chosen when it is created and never changes. */
+export type MapId = 'MAP_001' | 'MAP_002';
+export const MAP_IDS: readonly MapId[] = ['MAP_001', 'MAP_002'];
+export function isMapId(value: unknown): value is MapId {
+  return value === 'MAP_001' || value === 'MAP_002';
+}
+
 export type ClientMessage =
   | { v: 1; type: 'hello'; sessionToken: string }
   | { v: 1; type: 'ready'; ready: boolean }
@@ -23,6 +30,10 @@ export type ClientMessage =
   | { v: 1; type: 'decide'; roundId: number; choice: Choice }
   | { v: 1; type: 'continue'; roundId: number }
   | { v: 1; type: 'anomalyFailed'; roundId: number }
+  /** MAP_002: a vote in the elevator (floor 1 = anomaly found, floor 2 = no anomaly). The server checks the player is inside the cab. */
+  | { v: 1; type: 'vote'; roundId: number; floor: 1 | 2 }
+  /** MAP_002: ask to open or close the elevator door. The server checks the player is at the elevator. */
+  | { v: 1; type: 'elevatorDoor'; roundId: number; open: boolean }
   | { v: 1; type: 'leave' }
   | { v: 1; type: 'ping'; t: number };
 
@@ -63,6 +74,8 @@ export interface RoundStartMessage {
   roundNumber: number;
   /** Increases when the server replaces the round's anomaly (clients could not apply it). */
   revision: number;
+  /** MAP_002 only: which elevator exists this round (ELEV-A to ELEV-D). */
+  elevator?: string;
   /** Exactly one change in every round (a real anomaly or a decoy), so the shape never tells the answer. */
   world: WorldChange[];
 }
@@ -115,15 +128,46 @@ export interface WorldEventMessage {
   roll: number;
 }
 
+/**
+ * A ghost event decided by the server on MAP_002 (see src/hospital/ghosts). It is atmosphere only: it carries no anomaly
+ * data. Every client plays the same event from `seed` and the time since it started, so nothing is sent per frame.
+ * `forPlayer` is set for a haunt that only one player sees (the server sends it to that player alone).
+ */
+export interface GhostEventMessage {
+  v: 1;
+  type: 'ghostEvent';
+  roundId: number;
+  instanceId: number;
+  ghostId: string;
+  spaceId: string;
+  /** Plan position (metres, x east, y north) and the bearing the ghost faces. */
+  x: number;
+  y: number;
+  yaw: number;
+  seed: number;
+  durationSec: number;
+  range: 'close' | 'far';
+  forPlayer: string | null;
+  /** Milliseconds from receiving the message until the event starts. */
+  startInMs: number;
+  /** Milliseconds the event has already been playing (late join and reconnect). */
+  elapsedMs: number;
+}
+
 export type ServerMessage =
   | { v: 1; type: 'welcome'; playerId: string; roomCode: string; mapId: string; phase: string; players: LobbyPlayer[]; totalRounds: number; startingLives: number }
   | { v: 1; type: 'lobby'; players: LobbyPlayer[] }
   | RoundStartMessage
   | ScareMessage
   | WorldEventMessage
+  | GhostEventMessage
+  /** MAP_002: the state of the elevator vote. It does not say how anybody voted. */
+  | { v: 1; type: 'voteState'; roundId: number; floor1: number; floor2: number; none: number; remainingMs: number | null; voted: string[] }
+  /** MAP_002: the elevator door was opened or closed. */
+  | { v: 1; type: 'elevatorDoor'; roundId: number; open: boolean }
   | { v: 1; type: 'players'; positions: Array<{ id: string; x: number; y: number; z: number; yaw: number }> }
   | { v: 1; type: 'decisionProgress'; roundId: number; decided: string[] }
-  | { v: 1; type: 'feedback'; roundId: number; correct: boolean; anomalyId: string | null; anomalyName: string | null; lives: number; progress: number; correctVotes: number; voters: number }
+  | { v: 1; type: 'feedback'; roundId: number; correct: boolean; anomalyId: string | null; anomalyName: string | null; lives: number; progress: number; correctVotes: number; voters: number; tie?: boolean; nextInMs?: number }
   | { v: 1; type: 'finished'; result: 'won' | 'lost' | 'abandoned'; progress: number; lives: number }
   | { v: 1; type: 'correct'; seq: number; x: number; y: number; z: number }
   | { v: 1; type: 'pong'; t: number }
@@ -198,6 +242,14 @@ export function parseClientMessage(raw: unknown): ParseResult {
     case 'anomalyFailed':
       if (!isId(m.roundId)) return fail('bad roundId');
       return { ok: true, message: { v: 1, type: 'anomalyFailed', roundId: m.roundId } };
+    case 'vote':
+      if (!isId(m.roundId)) return fail('bad roundId');
+      if (m.floor !== 1 && m.floor !== 2) return fail('bad floor');
+      return { ok: true, message: { v: 1, type: 'vote', roundId: m.roundId, floor: m.floor } };
+    case 'elevatorDoor':
+      if (!isId(m.roundId)) return fail('bad roundId');
+      if (typeof m.open !== 'boolean') return fail('bad open');
+      return { ok: true, message: { v: 1, type: 'elevatorDoor', roundId: m.roundId, open: m.open } };
     case 'leave':
       return { ok: true, message: { v: 1, type: 'leave' } };
     case 'ping':

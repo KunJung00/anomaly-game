@@ -2,7 +2,7 @@ import { t } from '../i18n/I18n';
 import type { TranslationKey } from '../i18n/I18n';
 import { NetworkClient } from './NetworkClient';
 import type { ConnectionStatus, NetworkDeps } from './NetworkClient';
-import type { ClientPayload, LobbyPlayer, RoundStartMessage, ServerMessage } from './messages/Messages';
+import type { ClientPayload, LobbyPlayer, MapId, RoundStartMessage, ServerMessage } from './messages/Messages';
 import { MIN_PLAYERS_TO_START, normalizeRoomCode } from './messages/Messages';
 
 export interface RoomState {
@@ -21,6 +21,8 @@ export interface RoomState {
   /** Rules the server told us at welcome (for the HUD). */
   totalRounds: number;
   startingLives: number;
+  /** The map the room plays (from welcome), or null before welcome. */
+  mapId: MapId | null;
 }
 
 export interface Session {
@@ -90,8 +92,11 @@ export class RoomClient {
     );
   }
 
+  /** The map this page plays. A room of another map is refused at welcome (see `error.wrongMap`). */
+  map: MapId = 'MAP_001';
+
   async createRoom(name: string, character?: string): Promise<void> {
-    await this.enter('/api/rooms', name, character);
+    await this.enter('/api/rooms', name, character, this.map);
   }
 
   async joinRoom(rawCode: string, name: string, character?: string): Promise<void> {
@@ -154,12 +159,15 @@ export class RoomClient {
     this.onChange(this._state);
   }
 
-  private async enter(path: string, name: string, character?: string): Promise<void> {
+  private async enter(path: string, name: string, character?: string, map?: MapId): Promise<void> {
     if (this._state.stage !== 'none') return;
     this.patch({ stage: 'joining', error: null });
     let result: { status: number; body: Record<string, unknown> };
     try {
-      result = await this.deps.fetchJson(path, character === undefined ? { name } : { name, character });
+      const body: Record<string, unknown> = { name };
+      if (character !== undefined) body.character = character;
+      if (map !== undefined && map !== 'MAP_001') body.map = map;
+      result = await this.deps.fetchJson(path, body);
     } catch {
       this.patch({ stage: 'none', error: t('error.unreachable') });
       return;
@@ -218,7 +226,14 @@ export class RoomClient {
   private apply(m: ServerMessage): void {
     switch (m.type) {
       case 'welcome':
-        this.patch({ players: m.players, phase: m.phase, error: null, totalRounds: m.totalRounds, startingLives: m.startingLives });
+        if (m.mapId !== this.map) {
+          // This page cannot play that room's map: leave at once so the seat is not kept.
+          this.leave();
+          this._state = { ...this._state, error: t('error.wrongMap') };
+          this.onChange(this._state);
+          break;
+        }
+        this.patch({ players: m.players, phase: m.phase, error: null, totalRounds: m.totalRounds, startingLives: m.startingLives, mapId: m.mapId });
         break;
       case 'lobby':
         this.patch({ players: m.players });
@@ -259,7 +274,7 @@ export class RoomClient {
 }
 
 function emptyState(): RoomState {
-  return { stage: 'none', connection: 'disconnected', roomCode: null, playerId: null, players: [], phase: 'lobby', error: null, round: null, totalRounds: 0, startingLives: 0 };
+  return { stage: 'none', connection: 'disconnected', roomCode: null, playerId: null, players: [], phase: 'lobby', error: null, round: null, totalRounds: 0, startingLives: 0, mapId: null };
 }
 
 /** Real browser dependencies. */

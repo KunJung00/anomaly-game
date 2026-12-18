@@ -343,3 +343,57 @@ describe('RoomClient', () => {
     expect(rc.state.phase).toBe('finished');
   });
 });
+
+describe('RoomClient and the map of a room', () => {
+  const welcome = (mapId: 'MAP_001' | 'MAP_002'): ServerMessage => ({
+    v: 1, type: 'welcome', playerId: 'p1', roomCode: 'ABCD', mapId, phase: 'lobby', players: players('Ann'), totalRounds: 3, startingLives: 2,
+  });
+
+  it('sends the hospital map when a hospital page creates a room, and nothing for the station', async () => {
+    const bodies: unknown[] = [];
+    const env = new Env();
+    const station = makeRoomClient(env, (_url, body) => (bodies.push(body), OK('ABCD')));
+    await station.createRoom('Ann');
+    const hospital = makeRoomClient(new Env(), (_url, body) => (bodies.push(body), OK('WXYZ')));
+    hospital.map = 'MAP_002';
+    await hospital.createRoom('Bo');
+    expect(bodies).toEqual([{ name: 'Ann' }, { name: 'Bo', map: 'MAP_002' }]);
+  });
+
+  it('remembers the map the server names at welcome', async () => {
+    const env = new Env();
+    const rc = makeRoomClient(env, () => OK('ABCD'));
+    await rc.createRoom('Ann');
+    env.last.open();
+    env.last.receive(welcome('MAP_001'));
+    expect(rc.state.mapId).toBe('MAP_001');
+  });
+
+  it('leaves a room that plays another map, with a message that says why', async () => {
+    const env = new Env();
+    const rc = makeRoomClient(env, () => OK('ABCD'));
+    await rc.joinRoom('ABCD', 'Ann');
+    env.last.open();
+    env.last.receive(welcome('MAP_002')); // this page plays MAP_001
+    expect(rc.state.stage).toBe('none');
+    expect(rc.state.error).toMatch(/map/i);
+    expect(env.last.sent.some((s) => JSON.parse(s).type === 'leave')).toBe(true);
+  });
+
+  it('a hospital page accepts a hospital room and refuses a station room', async () => {
+    const env = new Env();
+    const ok = makeRoomClient(env, () => OK('ABCD'));
+    ok.map = 'MAP_002';
+    await ok.joinRoom('ABCD', 'Ann');
+    env.last.open();
+    env.last.receive(welcome('MAP_002'));
+    expect(ok.state).toMatchObject({ stage: 'inRoom', mapId: 'MAP_002' });
+    const env2 = new Env();
+    const bad = makeRoomClient(env2, () => OK('ABCD'));
+    bad.map = 'MAP_002';
+    await bad.joinRoom('ABCD', 'Ann');
+    env2.last.open();
+    env2.last.receive(welcome('MAP_001'));
+    expect(bad.state.stage).toBe('none');
+  });
+});

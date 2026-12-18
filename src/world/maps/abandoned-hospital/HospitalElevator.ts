@@ -1,7 +1,7 @@
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight, SRGBColorSpace } from 'three';
 import type { BufferGeometry, Material } from 'three';
 import type { Collider } from '@dimforge/rapier3d-compat';
-import { ELEVATOR_FACING, ELEVATOR_IDS, elevatorPosition } from '../../../hospital/elevator/ElevatorSpawn';
+import { ELEVATOR_FACING, ELEVATOR_IDS, elevatorPosition, insideElevatorCab, nearElevatorDoor, toCabLocal } from '../../../hospital/elevator/ElevatorSpawn';
 import type { ElevatorId } from '../../../hospital/elevator/ElevatorSpawn';
 import { ElevatorDoor } from '../../../hospital/elevator/ElevatorDoor';
 import type { Floor } from '../../../hospital/elevator/ElevatorVote';
@@ -99,22 +99,16 @@ export class HospitalElevator {
 
   /** Plan position to cab-local coordinates (u across the door, v toward the door). */
   toLocal(x: number, y: number): { u: number; v: number } {
-    const dx = x - this.centre.x;
-    const dy = y - this.centre.y;
-    const cos = Math.cos(this.theta);
-    const sin = Math.sin(this.theta);
-    return { u: dx * cos + dy * sin, v: -dx * sin + dy * cos };
+    return toCabLocal(this.active, x, y);
   }
 
   isInside(x: number, y: number): boolean {
-    const { u, v } = this.toLocal(x, y);
-    return Math.abs(u) < HALF - 0.15 && Math.abs(v) < HALF - 0.15;
+    return insideElevatorCab(this.active, x, y);
   }
 
   /** In front of the door, outside the cab: close enough to call or open it. */
   isNearDoor(x: number, y: number): boolean {
-    const { u, v } = this.toLocal(x, y);
-    return Math.abs(u) < OPENING / 2 + 0.7 && v > HALF - 0.2 && v < HALF + 1.8;
+    return nearElevatorDoor(this.active, x, y);
   }
 
   /** Someone stands in the doorway, where closing the doors would catch them. */

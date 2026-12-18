@@ -156,3 +156,22 @@ Each task ends with the usual report (files, systems, tests actually run, limita
 ## 15. Deployment (requested by the user)
 
 Deployment to Cloudflare needs the user's Cloudflare account. I will not ask for or handle passwords or tokens in chat. Plan: the Worker serves the API/WebSocket and the built game (`dist/`) as static assets from one deployment; I prepare `wrangler.toml`, the build and the deploy steps (P6-08) and write `DEPLOYMENT.md`; the user runs `npx wrangler login` and `npx wrangler deploy` on their own machine. Until then everything is tested only locally with `wrangler dev`, and nothing is verified against the real Cloudflare network.
+
+
+## MAP_002 (Abandoned Hospital) rooms
+
+A room's map is fixed at creation (`POST /api/rooms` accepts an optional `"map": "MAP_001" | "MAP_002"`, default MAP_001; any other value
+is a `badMessage`). `welcome.mapId` tells the client which map the room plays; a client that cannot play it leaves.
+
+New client messages: `vote { roundId, floor: 1 | 2 }` (floor 1 = anomaly found, floor 2 = no anomaly; accepted only while the player's last
+accepted position is inside the cab of this round's elevator) and `elevatorDoor { roundId, open }` (accepted only at the elevator).
+
+New server messages: `voteState { roundId, floor1, floor2, none, remainingMs, voted[] }` (counts and who has voted, never the choices),
+`elevatorDoor { roundId, open }`, and `ghostEvent { roundId, instanceId, ghostId, spaceId, x, y, yaw, seed, durationSec, range, forPlayer,
+startInMs, elapsedMs }`. A haunt has `forPlayer` set and is sent to that player only. `roundStart` carries `elevator` and `feedback` carries
+`tie` and `nextInMs`. None of these messages contains an anomaly id before the decision.
+
+Rules: majority of the votes decides; a tie or no votes records floor 1; the vote lasts 15 s from the first vote (3 s once everybody has
+voted); the next round starts 10 s after the result without any confirmation; positions are checked against the hospital's rooms and
+corridors instead of the station's areas; the four lobby spawns are given by the player's place in the room. Ghost events never
+change rounds, answers or anomalies.

@@ -1,5 +1,6 @@
 import { RoomServer } from '../src/multiplayer/RoomServer';
 import type { Connection } from '../src/multiplayer/RoomServer';
+import { isMapId } from '../src/multiplayer/messages/Messages';
 import type { ServerMessage } from '../src/multiplayer/messages/Messages';
 
 export interface Env {
@@ -89,7 +90,8 @@ export class RoomDurableObject implements DurableObject {
     const body = await this.readBody(request);
     const code = typeof body?.code === 'string' ? body.code : null;
     if (!body || !code) return json({ code: 'badMessage', message: 'Bad request.' }, 400);
-    const server = new RoomServer(code, Date.now(), { makeToken: randomToken, makeSeed: randomSeed });
+    const mapId = isMapId(body.map) ? body.map : 'MAP_001';
+    const server = new RoomServer(code, Date.now(), { makeToken: randomToken, makeSeed: randomSeed, mapId });
     const joined = server.join(body.name, Date.now(), body.character);
     if (!joined.ok) return json({ code: joined.code, message: joined.message }, STATUS[joined.code] ?? 400);
     this.server = server;

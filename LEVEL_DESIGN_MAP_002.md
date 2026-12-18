@@ -1,6 +1,6 @@
 # LEVEL DESIGN — MAP_002 Abandoned Hospital
 
-Status: **Phases 1 to 7 implemented for one player (`?map=hospital`). Multiplayer server integration for MAP_002 is not done. See section 12.**
+Status: **Phases 1 to 7 implemented, for one player and for 2 to 4 players (`?map=hospital`). The elevator sound (direction C) is not built yet. See section 12.**
 This document consolidates the design decisions made so far. It is the reference for the next implementation phases.
 
 Decisions are marked:
@@ -363,7 +363,6 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 
 ### 12.3 Not done
 
-- **Multiplayer for MAP_002.** The pure parts are shared-ready (vote, scheduler, elevator choice are deterministic from seeds and have no DOM or three.js), but `RoomServer` and the message protocol still only know MAP_001. Server-authoritative ghost events, the shared elevator choice and the shared vote still need server work.
 - **Elevator sound (direction C)** and final ghost audio (O-7).
 - **Dynamic shadow fallback (O-5):** no fallback was needed or applied. Full dynamic shadows are on.
 - **Real-hardware performance.** The numbers below come from a software-rendered headless browser, so the frame rate was not measured.
@@ -373,3 +372,25 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 About 544 meshes (merged per material and per 24 m chunk), about 27,600 triangles, 8 lights of which at most 6 point lights plus the flashlight are live,
 one shadow-casting light (the flashlight spot). Ghost models are pooled. If a real GPU struggles, the options in O-5 are ready
 (limit shadow casters by distance, lower the shadow-map size, drop small props as casters). Any of them changes the approved look, so ask first.
+
+### 12.5 Multiplayer (2 to 4 players)
+
+A room plays one map, chosen when it is created: a page opened with `?map=hospital` creates MAP_002 rooms, a page without it creates
+MAP_001 rooms. A page that joins a room of the other map leaves at once with a message (`error.wrongMap`), so nobody sits in a room
+they cannot play. `welcome.mapId` already carried the map; the protocol gained `vote`, `elevatorDoor`, `voteState`, `ghostEvent`
+and optional fields on `roundStart` (`elevator`) and `feedback` (`tie`, `nextInMs`). Details are in `MULTIPLAYER_SPECIFICATION.md`.
+
+| Part | Server decides | Each client does |
+|---|---|---|
+| Round | The anomaly (or a decoy), the elevator place, the seed | Applies the one change, moves its elevator, puts the player at their own lobby spawn (by place in the room) |
+| Elevator door | Opens or closes it for everybody after checking the player is at the elevator | Asks with E, animates what the server says |
+| Vote | Accepts a vote only from a player inside the cab (position checked on the server), counts, ends the vote (15 s from the first vote, 3 s after everyone voted), judges it with the true state of the map | Sends the vote, shows the counts and the timer, never learns what others chose |
+| Result | Majority wins; a tie or no votes records floor 1; shared lives and progress; next round 10 s later by itself | Shows the result and the countdown |
+| Haunt | Decides which wrong voters are haunted (10 % each) and sends that ghost to that player only | Plays it |
+| Ghost events | Schedules them (45 to 75 s gap, 30 s cooldown per ghost) from all players' positions; sends the same event to everyone, with the time since it started for late joiners | Plays the event; ghost reactions (head turn, stopping when looked at, vanishing) and flashlight failures stay local, as individual details |
+
+Reconnecting restores the round, the door, the vote counts and the ghosts that are running. A player who leaves takes their vote
+with them; with fewer than two players connected for a minute the game ends as abandoned.
+
+Tested with fake sockets (`tests/unit/hospitalRoomServer.test.ts`) and by two real browsers against the local Worker.
+Not tested: the Cloudflare deployment itself, and more than two players at once in a real browser.

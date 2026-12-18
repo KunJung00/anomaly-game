@@ -1,4 +1,4 @@
-import { generateRoomCode, normalizeRoomCode } from '../src/multiplayer/messages/Messages';
+import { generateRoomCode, isMapId, normalizeRoomCode } from '../src/multiplayer/messages/Messages';
 import type { Env } from './RoomDurableObject';
 
 export { RoomDurableObject } from './RoomDurableObject';
@@ -37,16 +37,19 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   if (body.length > 1024) return json({ code: 'badMessage', message: 'Request too large.' }, 413);
   let name: unknown = null;
   let character: unknown = null;
+  let map: unknown = 'MAP_001';
   try {
     const parsed = JSON.parse(body) as Record<string, unknown>;
     name = parsed.name;
     character = parsed.character;
+    if (parsed.map !== undefined) map = parsed.map;
   } catch {
     return json({ code: 'badMessage', message: 'Bad request.' }, 400);
   }
+  if (!isMapId(map)) return json({ code: 'badMessage', message: 'Unknown map.' }, 400);
   for (let attempt = 0; attempt < 8; attempt++) {
     const code = generateRoomCode(randomUnit);
-    const r = await forward(stub(env, code), '/create', { method: 'POST', body: JSON.stringify({ code, name, character }) });
+    const r = await forward(stub(env, code), '/create', { method: 'POST', body: JSON.stringify({ code, name, character, map }) });
     if (r.status === 409) continue; // code already in use
     return new Response(r.body, { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }

@@ -167,6 +167,7 @@ export const th: Record<TranslationKey, string> = {
   'error.unreachable': 'เชื่อมต่อเซิร์ฟเวอร์เกมไม่ได้',
   'error.enterFailed': 'เข้าห้องไม่ได้',
   'error.connectionLost': 'การเชื่อมต่อขาดหาย',
+  'error.wrongMap': 'ห้องนี้เล่นคนละแมพกับที่เปิดอยู่ เปิดเกมด้วย ?map=hospital เพื่อเข้าห้องโรงพยาบาล หรือเปิดโดยไม่ใส่เพื่อเข้าห้องสถานี',
   'error.otherTab': 'เซสชันนี้ถูกเปิดในแท็บอื่น',
 
   'character.wanderer': 'ผู้พเนจร',

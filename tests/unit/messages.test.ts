@@ -4,6 +4,7 @@ import {
   MAX_MESSAGE_BYTES,
   ROOM_CODE_ALPHABET,
   generateRoomCode,
+  isMapId,
   normalizeRoomCode,
   parseClientMessage,
   sanitizeName,
@@ -108,5 +109,30 @@ describe('room codes', () => {
     expect(normalizeRoomCode('ABCDE')).toBeNull();
     expect(normalizeRoomCode('AB0D')).toBeNull();
     expect(normalizeRoomCode(null)).toBeNull();
+  });
+});
+
+describe('MAP_002 messages', () => {
+  const ok = (m: object) => parseClientMessage(JSON.stringify({ v: 1, ...m }));
+
+  it('accepts a vote for floor 1 or 2 and nothing else', () => {
+    expect(ok({ type: 'vote', roundId: 3, floor: 1 })).toEqual({ ok: true, message: { v: 1, type: 'vote', roundId: 3, floor: 1 } });
+    expect(ok({ type: 'vote', roundId: 3, floor: 2 }).ok).toBe(true);
+    for (const floor of [0, 3, '1', null, undefined, 1.5]) expect(ok({ type: 'vote', roundId: 3, floor }).ok).toBe(false);
+    expect(ok({ type: 'vote', roundId: -1, floor: 1 }).ok).toBe(false);
+    expect(ok({ type: 'vote', floor: 1 }).ok).toBe(false);
+  });
+
+  it('accepts an elevator door request with a boolean', () => {
+    expect(ok({ type: 'elevatorDoor', roundId: 1, open: true }).ok).toBe(true);
+    expect(ok({ type: 'elevatorDoor', roundId: 1, open: 'yes' }).ok).toBe(false);
+    expect(ok({ type: 'elevatorDoor', roundId: 1 }).ok).toBe(false);
+  });
+
+  it('knows the two map ids', () => {
+    expect(isMapId('MAP_001')).toBe(true);
+    expect(isMapId('MAP_002')).toBe(true);
+    expect(isMapId('MAP_003')).toBe(false);
+    expect(isMapId(undefined)).toBe(false);
   });
 });

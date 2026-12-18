@@ -176,6 +176,7 @@ export const en = {
   'error.unreachable': 'Could not reach the game server.',
   'error.enterFailed': 'Could not enter the room.',
   'error.connectionLost': 'Connection lost.',
+  'error.wrongMap': 'This room plays a different map. Open the game with ?map=hospital to join a hospital room, or without it to join a station room.',
   'error.otherTab': 'This session was opened in another tab.',
 
   // Characters

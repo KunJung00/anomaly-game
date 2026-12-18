@@ -4,7 +4,7 @@ import { areaAt, SPAWN } from '../world/maps/abandoned-station/StationLayout';
 import { MultiplayerGame } from './MultiplayerGame';
 import { Room } from './Room';
 import type { RoomResult } from './Room';
-import type { ClientMessage, ErrorCode, ServerMessage } from './messages/Messages';
+import type { ClientMessage, ErrorCode, MapId, ServerMessage } from './messages/Messages';
 import { parseClientMessage } from './messages/Messages';
 import { SCARE_CONFIG } from '../jumpscare/ScareConfig';
 import { ScareScheduler } from '../jumpscare/ScareScheduler';
@@ -13,6 +13,11 @@ import { AMBIENT_CONFIG } from '../ambient/AmbientConfig';
 import { EventScheduler } from '../ambient/EventScheduler';
 import type { AmbientEvent } from '../ambient/AmbientTypes';
 import { anomalyHints } from '../gameplay/AmbientHints';
+import { HospitalMultiplayerGame } from './HospitalMultiplayerGame';
+import { insideElevatorCab, nearElevatorDoor } from '../hospital/elevator/ElevatorSpawn';
+import { GhostScheduler } from '../hospital/ghosts/GhostScheduler';
+import type { GhostEvent } from '../hospital/ghosts/GhostScheduler';
+import { planInsideBuilding, playerSpawnAt } from '../world/maps/abandoned-hospital/HospitalLayout';
 
 /** One socket, as seen by the room server. The Durable Object wraps a real WebSocket in this. */
 export interface Connection {
@@ -25,7 +30,14 @@ export interface RoomServerDeps {
   /** A fresh seed for each game. */
   makeSeed: () => number;
   rules?: GameRules;
+  /** The map this room plays. Chosen when the room is created. Defaults to MAP_001. */
+  mapId?: MapId;
 }
+
+/** A haunted player sees the ghost this long after the new round starts (ms). */
+const HAUNT_DELAY_MS = 4000;
+/** A ghost event starts this long after the server decides it, so every client can start it together (ms). */
+const GHOST_LEAD_MS = 600;
 
 /** Limits (my defaults, see MULTIPLAYER_SPECIFICATION.md). */
 export const LIMITS = {
@@ -108,6 +120,17 @@ export class RoomServer {
   private finishedSentAt: number | null = null;
   /** Rounds whose feedback was already sent. */
   private readonly announced = new Set<number>();
+  // ---- MAP_002 (hospital) ----
+  private hospital: HospitalMultiplayerGame | null = null;
+  /** Ghost events for the running hospital game: the server decides, clients play (atmosphere only, never anomalies). */
+  private ghosts: GhostScheduler | null = null;
+  private ghostRound = -1;
+  private lastGhostTick = 0;
+  private liveGhosts: Array<{ event: GhostEvent; roundId: number; startsAt: number }> = [];
+  private hauntQueue: Array<{ playerId: string; dueAt: number }> = [];
+  /** Whether the elevator door is open in the current round (shared by everybody). */
+  private doorOpen = false;
+  private lastVoteSignature = '';
 
   constructor(code: string, now: number, deps: RoomServerDeps) {
     this.code = code;
@@ -176,6 +199,7 @@ export class RoomServer {
     if ([...this.sockets].some((s) => s.playerId === id)) return;
     this.room.disconnect(id, now);
     this.game?.setConnected(id, false, now);
+    this.hospital?.setConnected(id, false, now);
     this.afterGameChange(now);
     this.broadcastLobby();
   }
@@ -196,6 +220,7 @@ export class RoomServer {
       this.tickAmbient(now);
       this.tickScares(now);
     }
+    if (this.hospital) this.tickHospital(now);
   }
 
   /** Ask the ambient scheduler (once per tick) and tell everyone what it decided. */
@@ -297,6 +322,175 @@ export class RoomServer {
     return this.room.phase;
   }
 
+  get mapId(): MapId {
+    return this.deps.mapId ?? 'MAP_001';
+  }
+
+  // ---- MAP_002 (hospital) ----
+
+  private startHospital(ids: string[], gameSeed: number, now: number): void {
+    this.hospital = new HospitalMultiplayerGame({ ...(this.deps.rules ?? DEFAULT_RULES), seed: gameSeed }, ids, now);
+    // Ghost events have their own seed: they never read or advance the anomaly random numbers.
+    this.ghosts = new GhostScheduler(mix(gameSeed, 0x6805f1));
+    this.ghostRound = -1;
+    this.liveGhosts = [];
+    this.hauntQueue = [];
+    this.doorOpen = false;
+    this.lastGhostTick = now;
+    this.resetPoses(now);
+    this.broadcastLobby();
+    this.broadcast(this.hospital.roundStart());
+  }
+
+  private tickHospital(now: number): void {
+    const h = this.hospital;
+    if (!h) return;
+    const event = h.tick(now);
+    if (event === 'nextRound') {
+      this.resetPoses(now);
+      this.doorOpen = false;
+      this.lastVoteSignature = '';
+      this.broadcast(h.roundStart());
+      for (const playerId of h.takeHaunts()) this.hauntQueue.push({ playerId, dueAt: now + HAUNT_DELAY_MS });
+    }
+    if (event) this.afterGameChange(now);
+    if (!h.isFinished && h.state.phase === 'exploring') this.broadcastVote(now, false);
+    this.tickGhosts(now);
+  }
+
+  /** Tell everybody how the vote stands (counts and who has voted, never what anybody chose). Skipped when nothing changed. */
+  private broadcastVote(now: number, force: boolean): void {
+    const h = this.hospital;
+    if (!h) return;
+    const v = h.voteState(now);
+    const signature = JSON.stringify([v.floor1, v.floor2, v.none, v.remainingMs === null ? null : Math.ceil(v.remainingMs / 1000), v.voted]);
+    if (!force && signature === this.lastVoteSignature) return;
+    this.lastVoteSignature = signature;
+    this.broadcast({ v: 1, type: 'voteState', ...v });
+  }
+
+  /** Ask the ghost scheduler (once per tick) and tell the clients what it decided. */
+  private tickGhosts(now: number): void {
+    const h = this.hospital;
+    const ghosts = this.ghosts;
+    if (!h || !ghosts || h.isFinished) return;
+    const exploring = h.state.phase === 'exploring';
+    if (exploring && this.ghostRound !== h.roundId) {
+      this.ghostRound = h.roundId;
+      ghosts.resetRound();
+      this.liveGhosts = [];
+    }
+    const dt = Math.min(5, Math.max(0, (now - this.lastGhostTick) / 1000));
+    this.lastGhostTick = now;
+    this.liveGhosts = this.liveGhosts.filter((g) => now - g.startsAt < g.event.durationSec * 1000 + 2000);
+    const players = this.room
+      .snapshot()
+      .filter((p) => p.connected)
+      .flatMap((p) => {
+        const pose = this.poses.get(p.id);
+        return pose ? [{ id: p.id, x: pose.x, y: -pose.z }] : [];
+      });
+    const shared = ghosts.update(dt, { exploring, players });
+    if (shared) this.sendGhost(shared, h.roundId, now);
+    if (!exploring) return;
+    for (const haunt of [...this.hauntQueue]) {
+      if (haunt.dueAt > now) continue;
+      this.hauntQueue.splice(this.hauntQueue.indexOf(haunt), 1);
+      const target = players.find((p) => p.id === haunt.playerId);
+      const event = target ? ghosts.haunt(target) : null;
+      if (event) this.sendGhost(event, h.roundId, now);
+    }
+  }
+
+  private sendGhost(event: GhostEvent, roundId: number, now: number): void {
+    const startsAt = now + GHOST_LEAD_MS;
+    this.liveGhosts.push({ event, roundId, startsAt });
+    const message = this.ghostMessage(event, roundId, startsAt - now, 0);
+    for (const s of this.sockets) {
+      if (s.playerId === null) continue;
+      if (event.forPlayer !== null && s.playerId !== event.forPlayer) continue;
+      this.send(s, message);
+    }
+  }
+
+  private ghostMessage(e: GhostEvent, roundId: number, startInMs: number, elapsedMs: number): ServerMessage {
+    return {
+      v: 1,
+      type: 'ghostEvent',
+      roundId,
+      instanceId: e.instanceId,
+      ghostId: e.ghostId,
+      spaceId: e.spaceId,
+      x: e.x,
+      y: e.y,
+      yaw: e.yaw,
+      seed: e.seed,
+      durationSec: e.durationSec,
+      range: e.range,
+      forPlayer: e.forPlayer,
+      startInMs,
+      elapsedMs: Math.min(Math.round(elapsedMs), e.durationSec * 1000),
+    };
+  }
+
+  /** Bring a (re)connected player up to date in a hospital game. */
+  private sendHospitalState(socket: Socket, now: number): void {
+    const h = this.hospital;
+    if (!h) return;
+    if (h.isFinished) {
+      this.send(socket, this.finishedMessage(h));
+      return;
+    }
+    this.send(socket, h.roundStart());
+    if (this.doorOpen) this.send(socket, { v: 1, type: 'elevatorDoor', roundId: h.roundId, open: true });
+    if (h.state.phase === 'exploring') {
+      this.send(socket, { v: 1, type: 'voteState', ...h.voteState(now) });
+      // Ghosts that are running now: the player continues them where they are instead of missing or restarting them.
+      for (const g of this.liveGhosts) {
+        if (g.roundId !== h.roundId) continue;
+        if (g.event.forPlayer !== null && g.event.forPlayer !== socket.playerId) continue;
+        this.send(socket, this.ghostMessage(g.event, g.roundId, Math.max(0, g.startsAt - now), Math.max(0, now - g.startsAt)));
+      }
+    } else if (h.feedback) {
+      this.send(socket, this.hospitalFeedback(h, now));
+    }
+  }
+
+  private afterHospitalChange(now: number): void {
+    const h = this.hospital;
+    if (!h) return;
+    const fb = h.feedback;
+    if (fb && !this.announced.has(fb.roundId)) {
+      this.announced.add(fb.roundId);
+      this.doorOpen = false;
+      this.broadcast(this.hospitalFeedback(h, now));
+    }
+    if (h.isFinished && this.finishedSentAt === null) {
+      this.finishedSentAt = now;
+      this.room.finish();
+      this.broadcast(this.finishedMessage(h));
+    }
+  }
+
+  private hospitalFeedback(h: HospitalMultiplayerGame, now: number): ServerMessage {
+    const f = h.feedback;
+    const next = h.nextRoundInMs(now);
+    return {
+      v: 1,
+      type: 'feedback',
+      roundId: f?.roundId ?? h.roundId,
+      correct: f?.correct ?? false,
+      anomalyId: f?.anomalyId ?? null,
+      anomalyName: f?.anomalyName ?? null,
+      lives: f?.lives ?? h.state.lives,
+      progress: f?.progress ?? h.state.progress,
+      correctVotes: f?.correctVotes ?? 0,
+      voters: f?.voters ?? 0,
+      tie: f?.tie ?? false,
+      ...(next !== null ? { nextInMs: next } : {}),
+    };
+  }
+
   // ---- internals ----
 
   private find(conn: Connection): Socket | null {
@@ -349,12 +543,13 @@ export class RoomServer {
     }
     socket.playerId = id;
     this.game?.setConnected(id, true, now);
+    this.hospital?.setConnected(id, true, now);
     this.send(socket, {
       v: 1,
       type: 'welcome',
       playerId: id,
       roomCode: this.code,
-      mapId: 'MAP_001',
+      mapId: this.mapId,
       phase: this.room.phase,
       players: this.room.snapshot(),
       totalRounds: (this.deps.rules ?? DEFAULT_RULES).totalRounds,
@@ -362,6 +557,10 @@ export class RoomServer {
     });
     if (this.game) {
       this.sendGameState(socket);
+      this.resumePose(socket, id, now);
+    }
+    if (this.hospital) {
+      this.sendHospitalState(socket, now);
       this.resumePose(socket, id, now);
     }
     this.broadcastLobby();
@@ -375,8 +574,8 @@ export class RoomServer {
    */
   private resumePose(socket: Socket, id: string, now: number): void {
     const pose = this.poses.get(id);
-    const game = this.game;
-    if (!pose || !game || game.isFinished) return;
+    const finished = this.game?.isFinished ?? this.hospital?.isFinished ?? true;
+    if (!pose || finished) return;
     pose.seq = -1;
     pose.at = now;
     this.send(socket, { v: 1, type: 'correct', seq: -1, x: pose.x, y: pose.y, z: pose.z });
@@ -421,6 +620,10 @@ export class RoomServer {
         const ids = this.room.snapshot().map((p) => p.id);
         // The seed is chosen by the server for each game.
         const gameSeed = this.deps.makeSeed();
+        if (this.mapId === 'MAP_002') {
+          this.startHospital(ids, gameSeed, now);
+          return;
+        }
         this.game = new MultiplayerGame({ ...(this.deps.rules ?? DEFAULT_RULES), seed: gameSeed }, ids, now);
         // The scare stream has its own seed: it never reads or advances the anomaly random numbers.
         // The server schedules at the High rate; each client then shows the share that matches its own level.
@@ -469,6 +672,12 @@ export class RoomServer {
         return;
       }
       case 'anomalyFailed': {
+        if (this.hospital) {
+          const r = this.hospital.reportAnomalyFailed(id, message.roundId);
+          if (!r.ok) this.error(socket, r.code, r.message);
+          else if (r.value) this.broadcast(r.value);
+          return;
+        }
         if (!this.game) {
           this.error(socket, 'badState', 'No game is running.');
           return;
@@ -478,10 +687,45 @@ export class RoomServer {
         else if (r.value) this.broadcast(r.value);
         return;
       }
+      case 'vote': {
+        const h = this.hospital;
+        if (!h) {
+          this.error(socket, 'badState', 'No hospital game is running.');
+          return;
+        }
+        const pose = this.poses.get(id);
+        const inside = pose !== undefined && insideElevatorCab(h.elevator, pose.x, -pose.z, 0.2);
+        const r = h.castVote(id, message.roundId, message.floor, inside);
+        if (!r.ok) {
+          this.error(socket, r.code, r.message);
+          return;
+        }
+        this.broadcastVote(now, true);
+        return;
+      }
+      case 'elevatorDoor': {
+        const h = this.hospital;
+        if (!h || h.isFinished || h.state.phase !== 'exploring' || message.roundId !== h.roundId) {
+          this.error(socket, 'badState', 'The elevator cannot be used now.');
+          return;
+        }
+        const pose = this.poses.get(id);
+        const close = pose !== undefined && (nearElevatorDoor(h.elevator, pose.x, -pose.z, 0.5) || insideElevatorCab(h.elevator, pose.x, -pose.z, 0.5));
+        if (!close) {
+          this.error(socket, 'badState', 'Go to the elevator first.');
+          return;
+        }
+        if (this.doorOpen !== message.open) {
+          this.doorOpen = message.open;
+          this.broadcast({ v: 1, type: 'elevatorDoor', roundId: h.roundId, open: this.doorOpen });
+        }
+        return;
+      }
       case 'leave': {
         // On purpose: the seat is freed at once in the lobby (no 60 s ghost); in a running game it stays as disconnected.
         this.room.leave(id, now);
         this.game?.setConnected(id, false, now);
+        this.hospital?.setConnected(id, false, now);
         this.sockets.delete(socket);
         socket.conn.close(1000, 'left');
         this.afterGameChange(now);
@@ -494,8 +738,8 @@ export class RoomServer {
   }
 
   private handleMove(socket: Socket, id: string, m: Extract<ClientMessage, { type: 'move' }>, now: number): void {
-    const game = this.game;
-    if (!game || game.isFinished) return;
+    const finished = this.game ? this.game.isFinished : this.hospital ? this.hospital.isFinished : true;
+    if (finished) return;
     const pose = this.poses.get(id);
     if (!pose || m.seq <= pose.seq) return;
     const dt = Math.min(Math.max((now - pose.at) / 1000, 0.05), LIMITS.maxMoveGapSeconds);
@@ -506,7 +750,7 @@ export class RoomServer {
       vertical <= LIMITS.maxVerticalSpeed * dt + LIMITS.speedSlack &&
       m.y >= LIMITS.minY &&
       m.y <= LIMITS.maxY &&
-      insideStation(m.x, m.z);
+      (this.hospital ? planInsideBuilding(m.x, -m.z) : insideStation(m.x, m.z));
     if (!ok) {
       this.send(socket, { v: 1, type: 'correct', seq: pose.seq, x: pose.x, y: pose.y, z: pose.z });
       pose.seq = Math.max(pose.seq, m.seq);
@@ -524,13 +768,22 @@ export class RoomServer {
 
   private resetPoses(now: number): void {
     this.poses.clear();
-    for (const p of this.room.snapshot()) {
-      this.poses.set(p.id, { x: SPAWN.x, y: SPAWN.y, z: SPAWN.z, yaw: 0, seq: -1, at: now });
-    }
+    this.room.snapshot().forEach((p, index) => {
+      if (this.hospital) {
+        const spawn = playerSpawnAt(index);
+        this.poses.set(p.id, { x: spawn.x, y: 0, z: -spawn.y, yaw: 0, seq: -1, at: now });
+      } else {
+        this.poses.set(p.id, { x: SPAWN.x, y: SPAWN.y, z: SPAWN.z, yaw: 0, seq: -1, at: now });
+      }
+    });
   }
 
   /** After anything that may have resolved a round or ended the game: tell everyone, once. */
   private afterGameChange(now: number): void {
+    if (this.hospital) {
+      this.afterHospitalChange(now);
+      return;
+    }
     const game = this.game;
     if (!game) return;
     const fb = game.feedback;
@@ -561,7 +814,7 @@ export class RoomServer {
     };
   }
 
-  private finishedMessage(game: MultiplayerGame): ServerMessage {
+  private finishedMessage(game: MultiplayerGame | HospitalMultiplayerGame): ServerMessage {
     return { v: 1, type: 'finished', result: game.result ?? 'abandoned', progress: game.state.progress, lives: game.state.lives };
   }
 

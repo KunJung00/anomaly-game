@@ -16,6 +16,12 @@ import { AbandonedHospital } from '../world/maps/abandoned-hospital/AbandonedHos
 import { Flashlight } from '../player/Flashlight';
 import { HospitalGame, LOCAL_PLAYER } from '../hospital/HospitalGame';
 import { GhostDirector } from '../hospital/ghosts/GhostDirector';
+import { GHOST_BY_ID } from '../hospital/ghosts/GhostCatalog';
+import type { GhostId } from '../hospital/ghosts/GhostCatalog';
+import { HospitalHud } from '../hospital/HospitalHud';
+import { HospitalMultiplayerSession } from '../hospital/HospitalMultiplayerSession';
+import { playerSpawnAt } from '../world/maps/abandoned-hospital/HospitalLayout';
+import type { ElevatorId } from '../hospital/elevator/ElevatorSpawn';
 import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
@@ -87,6 +93,9 @@ export class Application {
   private hospitalGame: HospitalGame | null = null;
   /** MAP_002 only: ghost events (atmosphere, separate from the anomaly system). */
   private ghostDirector: GhostDirector | null = null;
+  /** MAP_002 multiplayer: the running network game and its HUD. */
+  private hospitalMulti: HospitalMultiplayerSession | null = null;
+  private hospitalMpHud: HospitalHud | null = null;
   private readonly sceneManager: SceneManager;
   private readonly camera: PerspectiveCamera;
   private readonly loop: GameLoop;
@@ -308,7 +317,7 @@ export class Application {
         },
         // Plan position and bearing (0 = north, PI/2 = east): the camera looks along (-sin yaw, -cos yaw) in the world.
         observer: () => ({ x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw, beamLevel: light.level }),
-        localPlayerId: LOCAL_PLAYER,
+        localPlayerId: () => (this.hospitalMulti ? (this.session?.rooms?.state.playerId ?? LOCAL_PLAYER) : LOCAL_PLAYER),
         exploring: () => game.currentPhase === 'exploring',
         seed: (new URLSearchParams(window.location.search).get('ghostSeed') ? Number(new URLSearchParams(window.location.search).get('ghostSeed')) : Math.floor(Math.random() * 0x100000000)) >>> 0,
       });
@@ -360,6 +369,39 @@ export class Application {
         previewScare: () => {
           audio.unlock();
           scares.preview();
+        },
+      }, rooms, safeStorage());
+      input.onPointerLockLost = () => {
+        if (this.mode === 'playing') this.setMode('paused');
+      };
+    } else if (this.hospitalGame) {
+      const hg = this.hospitalGame;
+      // Sound is only allowed after a user gesture; the menu clicks are that gesture.
+      const begin = (): void => {
+        this.setMode('playing');
+        audio.unlock();
+        audio.setPaused(false);
+        input.lockPointer();
+      };
+      rooms = new RoomClient(browserRoomDeps(browserNetworkDeps()));
+      rooms.map = 'MAP_002';
+      menu = new MenuSystem(this.root, settings, {
+        startGame: () => {
+          hg.restart();
+          begin();
+        },
+        resumeGame: begin,
+        enterMultiplayer: () => {
+          if (!this.hospitalMulti) return;
+          this.inMulti = true;
+          begin();
+        },
+        quitToMenu: () => {
+          if (this.inMulti) this.leaveMultiplayer();
+          else this.setMode('menu');
+        },
+        previewScare: () => {
+          audio.unlock();
         },
       }, rooms, safeStorage());
       input.onPointerLockLost = () => {
@@ -420,8 +462,83 @@ export class Application {
         if (state.stage === 'none') this.endMultiplayer();
       };
     }
+    if (environment instanceof AbandonedHospital && this.hospitalGame && rooms) {
+      const roomClient = rooms;
+      const hospital = environment;
+      const hg = this.hospitalGame;
+      const ghosts = this.ghostDirector;
+      this.hospitalMpHud = new HospitalHud(this.root);
+      this.hospitalMpHud.setVisible(false);
+      roomClient.onServerMessage = (m) => {
+        if (m.type === 'roundStart' && !this.hospitalMulti) {
+          // A multiplayer game starts: take over the world from the single-player game.
+          hg.anomalies.reset();
+          ghosts?.setExternal(true);
+          ghosts?.cancelAll();
+          this.hospitalMulti = new HospitalMultiplayerSession(
+            {
+              teleportToSpawn: (index) => {
+                const spawn = playerSpawnAt(index);
+                player.teleport(spawn.x, 0, -spawn.y, 0);
+                cameraController.yaw = 0;
+                cameraController.update(0, player.renderPosition, player.collider);
+              },
+              teleportTo: (x, y, z) => player.teleport(x, y, z, cameraController.yaw),
+              pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z, yaw: cameraController.yaw }),
+              planPosition: () => ({ x: player.position.x, y: -player.position.z }),
+              areaName: () => hospital.areaNameAt(player.position.x, player.position.z),
+              send: (message) => roomClient.send(message),
+              players: () => roomClient.state.players,
+              myId: () => roomClient.state.playerId,
+              totalRounds: () => roomClient.state.totalRounds,
+              startingLives: () => roomClient.state.startingLives,
+              setElevator: (id) => hospital.elevator.setActive(id as ElevatorId),
+              setDoor: (open) => (open ? hospital.elevator.openDoors() : hospital.elevator.closeDoors()),
+              setButtons: (floor) => hospital.elevator.setButtons(floor),
+              doorState: () => hospital.elevator.door.state,
+              insideCab: () => hospital.elevator.isInside(player.position.x, -player.position.z),
+              nearDoor: () => hospital.elevator.isNearDoor(player.position.x, -player.position.z),
+              startGhost: (event, elapsedSec) => {
+                if (!GHOST_BY_ID.has(event.ghostId as GhostId)) return;
+                ghosts?.start({ ...event, ghostId: event.ghostId as GhostId }, elapsedSec);
+              },
+              cancelGhosts: () => ghosts?.cancelAll(),
+            },
+            hg.anomalies,
+            remote,
+          );
+          this.hospitalMulti.onExit = () => this.leaveMultiplayer();
+          if (this.mode === 'playing') {
+            // The player was in a single-player run: send them to the menu to join with a click.
+            this.setMode('menu');
+            menu?.show('multiplayer');
+          }
+        }
+        this.hospitalMulti?.handle(m);
+      };
+      const menuChange = roomClient.onChange;
+      roomClient.onChange = (state) => {
+        menuChange(state);
+        if (state.stage === 'none') this.endMultiplayer();
+      };
+      // Test hook (only with ?test=1): drives the room from a script, like clicking through the menu.
+      if (new URLSearchParams(window.location.search).get('test') === '1') {
+        const hook = (window as unknown as Record<string, unknown>).__hospital as Record<string, unknown>;
+        hook.rooms = roomClient;
+        hook.multi = () => this.hospitalMulti;
+        hook.enterMultiplayer = () => {
+          if (!this.hospitalMulti) return false;
+          this.inMulti = true;
+          this.setMode('playing');
+          return true;
+        };
+      }
+    }
     this.session = { physics, environment, player, cameraController, input, hint, debug, game, audio, settings, menu, rooms, remote, mpHud, scares, ambient, scareOverlay, scareSilhouette };
-    if (game) {
+    if (this.hospitalGame && new URLSearchParams(window.location.search).get('menu') === '0') {
+      // QA: skip the menu and start at once.
+      this.setMode('playing');
+    } else if (game || this.hospitalGame) {
       this.setMode('menu');
       // A room kept from before a reload is only offered in the menu ("Rejoin"); the game never joins by itself.
     } else {
@@ -438,6 +555,8 @@ export class Application {
     const { menu, game, input, audio, mpHud, scares, ambient } = session;
     game?.setHudVisible(mode === 'playing' && !this.inMulti);
     mpHud?.setVisible(mode === 'playing' && this.inMulti);
+    this.hospitalGame?.setHudVisible(mode === 'playing' && !this.inMulti);
+    this.hospitalMpHud?.setVisible(mode === 'playing' && this.inMulti);
     if (mode === 'playing') {
       menu?.show('none');
     } else {
@@ -459,10 +578,17 @@ export class Application {
   /** The multiplayer game is over for this player (left the room or the room is gone): clean the world. */
   private endMultiplayer(): void {
     const session = this.session;
-    if (!this.multi && !this.inMulti) return;
+    if (!this.multi && !this.hospitalMulti && !this.inMulti) return;
     const wasInside = this.inMulti;
     this.multi = null;
+    this.hospitalMulti = null;
     this.inMulti = false;
+    if (this.hospitalGame) {
+      this.ghostDirector?.setExternal(false);
+      this.ghostDirector?.resetRound();
+      this.hospitalGame.anomalies.reset();
+      this.hospitalGame.restart();
+    }
     if (session) {
       session.remote.setPlayers([]);
       session.scares.resetSession();
@@ -511,6 +637,9 @@ export class Application {
       environment.dispose();
       physics.dispose();
       hint.remove();
+      this.hospitalMpHud?.dispose();
+      this.hospitalMpHud = null;
+      this.hospitalMulti = null;
       this.ghostDirector?.dispose();
       this.ghostDirector = null;
       this.hospitalGame?.dispose();
@@ -541,7 +670,7 @@ export class Application {
       hint.style.opacity = '0';
       return;
     }
-    if (game && input.wasPressed('pause')) {
+    if ((game || this.hospitalGame) && input.wasPressed('pause')) {
       this.setMode('paused');
       input.endFrame();
       return;
@@ -554,7 +683,17 @@ export class Application {
     player.interpolate(physics.alpha);
     player.animate(time.delta);
     cameraController.update(time.delta, player.renderPosition, player.collider);
-    this.hospitalGame?.update(time.delta, input);
+    if (this.inMulti && this.hospitalMulti) {
+      this.hospitalMulti.update(time.delta, {
+        floor1: input.wasPressed('decideAnomaly'),
+        floor2: input.wasPressed('decideNormal'),
+        interact: input.wasPressed('interact'),
+        confirm: input.wasPressed('confirm'),
+      });
+      this.hospitalMpHud?.update(this.hospitalMulti.view());
+    } else {
+      this.hospitalGame?.update(time.delta, input);
+    }
     this.ghostDirector?.update(time.delta);
     if (this.flashlight) {
       this.flashlight.update(time.delta, this.camera, player.renderPosition, this.ghostDirector?.nearestGhostDistance() ?? null, input.wasPressed('flashlightTap'));

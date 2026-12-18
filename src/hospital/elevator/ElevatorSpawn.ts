@@ -28,3 +28,27 @@ export function elevatorPosition(id: ElevatorId): { x: number; y: number } {
   if (!marker) throw new Error(`Unknown elevator ${id}`);
   return { x: marker.x, y: marker.y };
 }
+
+/** Plan position to cab-local coordinates (u across the door, v toward the door) for an elevator at its place. */
+export function toCabLocal(id: ElevatorId, x: number, y: number): { u: number; v: number } {
+  const c = elevatorPosition(id);
+  const theta = ELEVATOR_FACING[id] === 'N' ? 0 : Math.PI;
+  const dx = x - c.x;
+  const dy = y - c.y;
+  return { u: dx * Math.cos(theta) + dy * Math.sin(theta), v: -dx * Math.sin(theta) + dy * Math.cos(theta) };
+}
+
+const CAB_HALF = 1.2;
+const DOOR_OPENING = 1.4;
+
+/** The position is inside the cab (a little inside the walls). The server uses this to accept a vote. */
+export function insideElevatorCab(id: ElevatorId, x: number, y: number, slack = 0): boolean {
+  const { u, v } = toCabLocal(id, x, y);
+  return Math.abs(u) < CAB_HALF - 0.15 + slack && Math.abs(v) < CAB_HALF - 0.15 + slack;
+}
+
+/** In front of the door, outside the cab: close enough to open or close it. */
+export function nearElevatorDoor(id: ElevatorId, x: number, y: number, slack = 0): boolean {
+  const { u, v } = toCabLocal(id, x, y);
+  return Math.abs(u) < DOOR_OPENING / 2 + 0.7 + slack && v > CAB_HALF - 0.2 - slack && v < CAB_HALF + 1.8 + slack;
+}

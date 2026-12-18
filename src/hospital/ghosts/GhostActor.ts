@@ -108,6 +108,11 @@ export class GhostActor {
     return { x: this.x, y: this.y };
   }
 
+  /** Catch up with an event that started `seconds` ago (a player who joined late or reconnected). */
+  fastForward(seconds: number, observer: ObserverState): void {
+    for (let t = 0; t < seconds; t += 0.25) this.update(Math.min(0.25, seconds - t), observer);
+  }
+
   /** Make the ghost fade away now (the round ended, or the player left). */
   dismiss(): void {
     if (this.vanishLeft === null) this.vanishLeft = VANISH_SECONDS;
