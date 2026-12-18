@@ -1,6 +1,6 @@
 # LEVEL DESIGN — MAP_002 Abandoned Hospital
 
-Status: **Phase 1 (floor plan) approved. Phase 2 (environment) direction drafted, pending review. No code implemented.**
+Status: **Phase 1 (floor plan) approved and built as a grey-box blockout (`?map=hospital`, source of truth in `src/world/maps/abandoned-hospital/HospitalLayout.ts`). Phase 2 (environment) direction drafted, pending review. Round logic, ghosts, elevator and flashlight are not implemented.**
 This document consolidates the design decisions made so far. It is the reference for the next implementation phases.
 
 Decisions are marked:
@@ -64,8 +64,8 @@ Main Entrance is a real playable room, a small vestibule carved from the south s
   - Nurse Station ↔ Patient Ward A
   - Nurse Station ↔ Patient Ward B
   - Medical Storage ↔ Equipment Storage **[Approved: open, no restriction]**
-  - Maintenance Room ↔ Equipment Storage
-  - Doctor Office ↔ Examination Room (via SC2 side)
+
+Doctor Office ↔ Examination Room and Maintenance Room ↔ Equipment Storage are **not** direct doors: SC2 lies between those rooms. They are reached through SC2 **[Approved]**.
 
 ### 3.4 Entrance
 
