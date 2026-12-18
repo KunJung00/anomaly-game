@@ -12,6 +12,7 @@ import { PlayerController } from '../player/PlayerController';
 import type { GameMap } from '../world/GameMap';
 import { GreyboxEnvironment } from '../world/GreyboxEnvironment';
 import { AbandonedStation } from '../world/maps/abandoned-station/AbandonedStation';
+import { AbandonedHospital } from '../world/maps/abandoned-hospital/AbandonedHospital';
 import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
@@ -106,9 +107,14 @@ export class Application {
   /** Load asynchronous resources and build the Phase 1 test scene. */
   async init(): Promise<void> {
     const physics = await PhysicsWorld.create();
-    // MAP_001 by default; `?map=greybox` loads the Phase 1 test room.
-    const useTestRoom = new URLSearchParams(window.location.search).get('map') === 'greybox';
-    const environment: GameMap = useTestRoom ? new GreyboxEnvironment(physics) : new AbandonedStation(physics);
+    // MAP_001 by default; `?map=greybox` loads the Phase 1 test room; `?map=hospital` loads the MAP_002 blockout.
+    const mapParam = new URLSearchParams(window.location.search).get('map');
+    const environment: GameMap =
+      mapParam === 'greybox'
+        ? new GreyboxEnvironment(physics)
+        : mapParam === 'hospital'
+          ? new AbandonedHospital(physics)
+          : new AbandonedStation(physics);
     const spawn = new Vector3(environment.spawn.x, environment.spawn.y, environment.spawn.z);
     const player = new PlayerController(physics, spawn);
     physics.syncQueries();
