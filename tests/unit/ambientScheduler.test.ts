@@ -29,7 +29,7 @@ describe('EventScheduler', () => {
   it('is quiet during the grace period and when off', () => {
     const s = new EventScheduler({ seed: 5, level: 'high', leadMs: 0 });
     s.startRound(1, 0);
-    expect(run(s, 0, 29, world('B')).events).toEqual([]);
+    expect(run(s, 0, 9, world('B')).events).toEqual([]);
     const off = new EventScheduler({ seed: 5, level: 'off', leadMs: 0 });
     off.startRound(1, 0);
     expect(run(off, 0, 3000, world('B')).events).toEqual([]);
@@ -268,9 +268,9 @@ describe('rate simulation', () => {
     }
     expect(perRound.low120).toBeLessThan(perRound.normal120);
     expect(perRound.normal120).toBeLessThan(perRound.high120);
-    // About 1-2 events in a two-minute round at Normal; not a stream of events.
+    // A few events in a two-minute round at Normal; not a stream of events.
     expect(perRound.normal120).toBeGreaterThan(0.6);
-    expect(perRound.normal120).toBeLessThan(3);
-    expect(perRound.high240).toBeLessThan(8);
+    expect(perRound.normal120).toBeLessThan(6);
+    expect(perRound.high240).toBeLessThan(14);
   });
 });

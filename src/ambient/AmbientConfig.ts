@@ -17,22 +17,22 @@ export const AMBIENT_MP_SHARE: Record<AmbientLevel, number> = { off: 0, low: 333
 
 export const AMBIENT_CONFIG = {
   /** Nothing happens in the first part of a round. */
-  graceMs: 30000,
+  graceMs: 10000,
   /** Extra random wait before the first event (at rate 1). */
-  firstDelayMs: [10000, 40000] as const,
+  firstDelayMs: [3000, 15000] as const,
   /** Wait between events (at rate 1; divided by the level rate). About one event per 60-120 s at Normal. */
-  gapMs: [45000, 90000] as const,
+  gapMs: [20000, 40000] as const,
   /** Hard minimum between two event starts, whatever the level. */
-  minGapMs: 15000,
+  minGapMs: 10000,
   /** A candidate is re-tried every tick; if none fits, retry no sooner than this. */
   retryMs: 5000,
   /** Category weights multiply each event's spawnWeight. A ghost needs the player to be in the right area, so its weight is raised to make up for that. */
-  categoryWeight: { ghost: 14, normal_npc: 1.2, atmosphere: 1 },
+  categoryWeight: { ghost: 16, normal_npc: 1.2, atmosphere: 1 },
   /** Max characters (ghosts + NPCs) alive at once. */
   maxVisibleCharacters: 2,
   maxActiveAtmosphere: 2,
   /** Between two ghost starts. */
-  ghostGapMs: 90000,
+  ghostGapMs: 60000,
   /** Between a jump scare and a ghost (either order). */
   scareGapMs: 20000,
   /** The last N events are not repeated (relaxed to the last 1 if nothing else fits). */

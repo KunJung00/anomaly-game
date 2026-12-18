@@ -9,7 +9,7 @@ Ambient events are decoration only. They are never anomalies (`isAnomaly` is alw
 | Part | File | Notes |
 |---|---|---|
 | Types, config, 28 events | `src/ambient/AmbientTypes.ts`, `AmbientConfig.ts`, `EventDatabase.ts` | 8 ghost (GE), 12 NPC (NE), 8 atmosphere (AE) |
-| Scheduler | `EventScheduler.ts` | pure logic; pacing about one event per 60-120 s at Normal; cooldowns, per-round caps, no-repeat, look-alike guards, snapshot/restore |
+| Scheduler | `EventScheduler.ts` | pure logic; pacing about one event per 20-40 s at Normal (raised after playtest: events were too rare); cooldowns, per-round caps, no-repeat, look-alike guards, snapshot/restore |
 | Overlap rules | `EventArbiter.ts` | one ghost at a time, max 2 characters, no ghost in an outage or within 20 s of a jump scare |
 | Atmosphere (AE-01..08) | `AtmosphereManager.ts`, `AtmospherePlan.ts`, `AmbientSounds.ts` | sound and light only |
 | Singleplayer driver | `AmbientDirector.ts` | one local scheduler, ticked once per second |
@@ -22,7 +22,7 @@ Changes to existing files (all additive): `StationLighting` (separate ambient li
 
 ## Rules that matter
 
-- Nothing happens in the first 30 s of a round, while anyone is at the Exit Gate (area H), or after a decision.
+- Nothing happens in the first 10 s of a round, while anyone is at the Exit Gate (area H), or after a decision.
 - A scheduled event is skipped if it would imitate an active anomaly: mirror (GE-06), figure on the platform (GE-04, GE-07), bench missing (NE-03, NE-10), electrical (AE-04 everywhere, AE-03 in that area). The scheduler only gets yes/no facts, never which anomaly.
 - Reduce Flashing (`reduced` profile): light faults are slow and shallow (no flicker; outage dims to about 55 %, never black). Full profile: outage dims to about 12 % (emergency lighting).
 - Atmosphere sounds `AMB01..AMB08` are separate from the anomaly sounds `SND...`. AE-07 Door Movement is **sound only** for now (creak and rattle); a visual door shake is left out because doors belong to the anomaly-managed props.
