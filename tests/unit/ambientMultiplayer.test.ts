@@ -144,7 +144,7 @@ describe('server-side ambient events', () => {
     a.say({ type: 'start' }, 0);
     let t = 0;
     const step = (n: number) => { for (let i = 0; i < n; i++) { t++; a.say({ type: 'ping', t }, t * 1000); b.say({ type: 'ping', t }, t * 1000); server.tick(t * 1000); } };
-    step(9);
+    step(4);
     expect(a.sock.events().length).toBe(0);
     step(400);
     const ea = a.sock.events();

@@ -181,7 +181,7 @@ export class EventScheduler {
     const startGt = this.gt + this.opts.leadMs;
     this.arbiter.begin(def, instanceId, startGt);
     this.counts.set(def.eventId, (this.counts.get(def.eventId) ?? 0) + 1);
-    this.cooldownUntil.set(def.eventId, startGt + def.cooldownMs);
+    this.cooldownUntil.set(def.eventId, startGt + Math.max(def.durationMs, def.cooldownMs * C.cooldownScale));
     this.eventsThisRound++;
     if (def.eventType === 'ghost') this.ghostsThisRound++;
     const ev: AmbientEvent = {
