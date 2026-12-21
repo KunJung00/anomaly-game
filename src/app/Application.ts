@@ -377,7 +377,7 @@ export class Application {
           audio.unlock();
           scares.preview();
         },
-      }, rooms, safeStorage());
+      }, rooms);
       input.onPointerLockLost = () => {
         if (this.mode === 'playing') this.setMode('paused');
       };
@@ -412,7 +412,7 @@ export class Application {
         previewScare: () => {
           audio.unlock();
         },
-      }, rooms, safeStorage());
+      }, rooms);
       input.onPointerLockLost = () => {
         if (this.mode === 'playing') this.setMode('paused');
       };

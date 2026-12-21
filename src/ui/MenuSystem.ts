@@ -1,6 +1,6 @@
 import type { RoomClient } from '../multiplayer/RoomClient';
-import type { KeyValueStorage, Settings, SettingsStore } from './Settings';
-import { introPages, introSeen, markIntroSeen } from './Intro';
+import type { Settings, SettingsStore } from './Settings';
+import { introPages } from './Intro';
 import type { ReopenScreen } from './MapSelect';
 import type { MapId } from '../multiplayer/messages/Messages';
 import { SETTING_LIMITS } from './Settings';
@@ -46,19 +46,20 @@ export class MenuSystem {
   private current: Screen = 'none';
   /** Where "Back" in the settings screen returns to. */
   private settingsReturn: Screen = 'main';
-  private readonly storage: KeyValueStorage | null;
   private introPage = 0;
-  /** True when the intro was opened from the main menu (replay) and not before the first game. */
-  private introReplay = false;
+  /** What the intro leads to: back to the main menu (How to Play), a new game, or the running multiplayer game. */
+  private introNext: 'close' | 'start' | 'enter' = 'close';
 
-  constructor(parent: HTMLElement, settings: SettingsStore, actions: MenuActions, rooms: RoomClient | null = null, storage: KeyValueStorage | null = null) {
-    this.storage = storage;
+  constructor(parent: HTMLElement, settings: SettingsStore, actions: MenuActions, rooms: RoomClient | null = null) {
     this.settings = settings;
     this.actions = actions;
     this.rooms = rooms;
     if (rooms) {
       rooms.onChange = () => {
-        if (this.current === 'multiplayer' || this.current === 'main') this.show(this.current);
+        // The room ended or was lost while the player was reading the intro on the way in.
+        const gone = rooms.state.stage !== 'inRoom' || rooms.state.phase !== 'playing';
+        if (this.current === 'intro' && this.introNext === 'enter' && gone) this.show('multiplayer');
+        else if (this.current === 'multiplayer' || this.current === 'main') this.show(this.current);
       };
     }
     parent.appendChild(this.layer);
@@ -142,7 +143,7 @@ export class MenuSystem {
         this.settingsReturn = 'main';
         this.show('settings');
       }),
-      this.button(t('menu.howToPlay'), () => this.openIntro(true)),
+      this.button(t('menu.howToPlay'), () => this.openIntro('close')),
       this.button(t('menu.credits'), () => this.show('credits')),
     );
     panel.appendChild(el('div', 'menu-note', t('menu.logoNote')));
@@ -181,7 +182,7 @@ export class MenuSystem {
     panel.appendChild(this.button(t('play.singleplayer'), () => {}, 'selected'));
     this.mapSelect(panel, 'play');
     this.characterSelect(panel);
-    panel.appendChild(this.button(t('play.start'), () => this.startFromPlay(), 'primary'));
+    panel.appendChild(this.button(t('play.start'), () => this.openIntro('start'), 'primary'));
     this.back(panel, 'main');
   }
 
@@ -201,22 +202,17 @@ export class MenuSystem {
     panel.appendChild(el('div', 'menu-note', t('play.mapSwitchNote')));
   }
 
-  /** "Start Game": the first time on this device the intro (story and how to play) comes first. */
-  private startFromPlay(): void {
-    if (introSeen(this.storage, this.actions.map)) this.actions.startGame();
-    else this.openIntro(false);
-  }
-
-  private openIntro(replay: boolean): void {
-    this.introReplay = replay;
+  private openIntro(next: 'close' | 'start' | 'enter'): void {
+    this.introNext = next;
     this.introPage = 0;
     this.show('intro');
   }
 
+  /** The last page's button and "Skip"; called from a click, so the mouse can be captured. */
   private finishIntro(): void {
-    markIntroSeen(this.storage, this.actions.map);
-    if (this.introReplay) this.show('main');
-    else this.actions.startGame();
+    if (this.introNext === 'start') this.actions.startGame();
+    else if (this.introNext === 'enter') this.actions.enterMultiplayer();
+    else this.show('main');
   }
 
   private buildIntro(panel: HTMLElement): void {
@@ -228,7 +224,7 @@ export class MenuSystem {
     if (this.introPage === 0) panel.appendChild(el('p', 'intro-warning', t('intro.warning')));
     panel.appendChild(el('div', 'menu-note intro-page', t('intro.page', { current: this.introPage + 1, total: pages.length })));
     if (last) {
-      panel.appendChild(this.button(t(this.introReplay ? 'intro.close' : 'intro.start'), () => this.finishIntro(), 'primary'));
+      panel.appendChild(this.button(t(this.introNext === 'close' ? 'intro.close' : 'intro.start'), () => this.finishIntro(), 'primary'));
     } else {
       panel.appendChild(this.button(t('intro.next'), () => {
         this.introPage += 1;
@@ -337,7 +333,7 @@ export class MenuSystem {
       );
     } else if (st.phase === 'playing') {
       panel.appendChild(el('div', 'menu-status online', t('mp.started')));
-      panel.appendChild(this.button(t('mp.enter'), () => this.actions.enterMultiplayer(), 'primary'));
+      panel.appendChild(this.button(t('mp.enter'), () => this.openIntro('enter'), 'primary'));
     } else {
       panel.appendChild(el('div', 'menu-note', t('mp.over')));
     }

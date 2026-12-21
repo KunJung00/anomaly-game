@@ -294,6 +294,11 @@ Pipeline: candidates (enabled, round window, multiplayer flag, activatable) -> w
 - **Validation executed:** tsc 0, build 0, `npm test` 19 files / 197 tests passed.
 - **Limits:** the story text is a draft written by the assistant (the GDD has no story); the intro was not looked at in a browser; it is not shown before multiplayer games; it is plain text pages, not an animated 3D cutscene. Free exploration before round 1 (walk to a door to start) is not built yet.
 
+## Intro every time, with hints (done)
+- **What:** the intro now shows before every new singleplayer game and every time a player enters a multiplayer game (it replaces the "first time only" and "not before multiplayer" behaviour above). A new "What to Look For" page gives hints without revealing answers. Every new map must have a story, hints and how to play.
+- **Files:** `Intro.ts`, `MenuSystem.ts`, `Application.ts`, `en.ts`/`th.ts`, `intro.test.ts`.
+- **Limits:** rounds keep running on the server while a multiplayer player reads the intro (Skip is available).
+
 ## Ambient events (ghosts, NPCs, atmosphere)
 
 Phase 0 (scheduler, database, arbiter), Phase 1 (atmosphere events AE-01..08 in singleplayer, Ambient Events setting) Phase 2 (12 ambient character models, loader, pool) Phase 3 (the 12 NPC events) Phase 4 (the 8 ghost events) and Phase 5 (multiplayer `worldEvent` sync, late join) are done. See `AMBIENT_EVENTS.md`. Phase 6 (QA, performance and reduce-flashing review) is done: see the QA report in `AMBIENT_EVENTS.md`.
