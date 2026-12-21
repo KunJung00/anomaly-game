@@ -3,6 +3,7 @@ import type { AnomalyDefinition } from '../../../anomalies/AnomalyTypes';
 import type { PropStatePatch } from '../../props/PropState';
 import { HOSPITAL_BEHAVIORS } from './HospitalAnomalies';
 import { ALL_PROPS } from './HospitalPlacements';
+import { HOSPITAL_EVENT_BY_TARGET } from './events/HospitalEventDefs';
 
 /**
  * The changes the multiplayer server sends for MAP_002. Plain data only (placements and behaviours), no scene, so it
@@ -11,6 +12,7 @@ import { ALL_PROPS } from './HospitalPlacements';
 const TARGETS = new Map(ALL_PROPS.filter((p) => p.target).map((p) => [p.target as string, p]));
 
 export function normalPatchOf(targetId: string): Required<PropStatePatch> {
+  if (HOSPITAL_EVENT_BY_TARGET.has(targetId)) return { visible: true, yawOffset: 0, variant: 'default', faces: {} };
   const p = TARGETS.get(targetId);
   if (!p) throw new Error(`unknown target ${targetId}`);
   return { visible: !p.hidden, yawOffset: 0, variant: 'default', faces: {} };

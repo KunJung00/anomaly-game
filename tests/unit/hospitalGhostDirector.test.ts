@@ -11,21 +11,17 @@ import { GHOST_IDS } from '../../src/hospital/ghosts/GhostCatalog';
 interface Calls {
   flicker: string[];
   blackout: string[];
-  door: string[];
-  equipment: string[];
   shadow: string[];
   sound: string[];
   flashlight: number;
 }
 
 function makeDirector(over: Partial<GhostDirectorDeps> = {}, exploring = true): { director: GhostDirector; calls: Calls; state: { exploring: boolean; x: number; y: number; bearing: number } } {
-  const calls: Calls = { flicker: [], blackout: [], door: [], equipment: [], shadow: [], sound: [], flashlight: 0 };
+  const calls: Calls = { flicker: [], blackout: [], shadow: [], sound: [], flashlight: 0 };
   const state = { exploring, x: 60, y: 6, bearing: 0 };
   const director = new GhostDirector({
     world: {
       lighting: { flickerSpace: (id) => calls.flicker.push(id), blackoutSpace: (id) => calls.blackout.push(id) },
-      doors: { swingSpace: (id) => calls.door.push(id) },
-      equipment: { activate: (id) => calls.equipment.push(id) },
       shadows: { walk: (id) => calls.shadow.push(id) },
     },
     flashlight: { triggerScripted: () => { calls.flashlight += 1; return true; } },
@@ -62,15 +58,15 @@ describe('GhostDirector', () => {
     const { director, calls } = makeDirector();
     director.start(event('surgeon', { spaceId: 'OPERATING_ROOM', x: 18, y: 40 }));
     run(director, 0.1);
-    expect(calls.door).toEqual([]); // the door effect is due at 0.2 s
+    expect(calls.sound).toEqual([]); // the creak is due at 0.2 s
     run(director, 0.3);
-    expect(calls.door).toEqual(['OPERATING_ROOM']);
+    expect(calls.sound).toEqual(['AMB07']);
     expect(calls.flicker).toEqual([]); // due at 1 s
     run(director, 0.8);
     expect(calls.flicker).toEqual(['OPERATING_ROOM']);
-    expect(calls.equipment).toEqual([]); // due at 1.5 s
+    expect(calls.shadow).toEqual([]); // due at 1.5 s
     run(director, 0.8);
-    expect(calls.equipment).toEqual(['OPERATING_ROOM']);
+    expect(calls.shadow).toEqual(['OPERATING_ROOM']);
   });
 
   it('plays the sound of an event, from the ghost position', () => {
@@ -216,6 +212,6 @@ describe('Ghost events stay separate from the anomaly system', () => {
 
   it('every effect type is atmosphere', () => {
     const types = new Set(GHOSTS.flatMap((g) => g.effects.map((e) => e.type)));
-    expect([...types].sort()).toEqual(['blackout', 'door', 'equipment', 'flashlight', 'flicker', 'shadow', 'sound']);
+    expect([...types].sort()).toEqual(['blackout', 'flashlight', 'flicker', 'shadow', 'sound']);
   });
 });

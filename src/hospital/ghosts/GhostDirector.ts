@@ -8,11 +8,12 @@ import type { GhostModel } from './GhostModels';
 import { GhostScheduler } from './GhostScheduler';
 import type { GhostEvent } from './GhostScheduler';
 
-/** What a ghost event may change in the hospital. All of it is atmosphere: light, doors, screens, shadows, sound. */
+/**
+ * What a ghost event may change in the hospital. All of it is atmosphere that leaves no trace: light, shadows, sound.
+ * Objects that move or wake up are anomaly events, never ghosts (see GhostCatalog).
+ */
 export interface GhostWorld {
   lighting: { flickerSpace(spaceId: string, seconds: number): void; blackoutSpace(spaceId: string, seconds: number): void };
-  doors: { swingSpace(spaceId: string): void };
-  equipment: { activate(spaceId: string, seconds: number): void };
   shadows: { walk(spaceId: string, seconds: number, seed: number): void };
 }
 
@@ -48,8 +49,8 @@ const FLASHLIGHT_EFFECT_RANGE = 14;
 
 /**
  * GhostDirector — runs ghost events on MAP_002: the scheduler decides when, a GhostActor plays each event, a model
- * shows it, and the event's atmosphere effects (flickering light, swinging doors, screens that wake up, wall
- * shadows, sound, a scripted flashlight failure) happen on their own timeline.
+ * shows it, and the event's atmosphere effects (flickering light, wall shadows, sound, a scripted flashlight failure)
+ * happen on their own timeline.
  *
  * Ghost events are separate from the anomaly system: this class does not import it, never reads an anomaly, and
  * never changes a prop, a round or an answer. Models are pooled per ghost, so nothing is built during play after
@@ -192,12 +193,6 @@ export class GhostDirector {
         break;
       case 'blackout':
         w.lighting.blackoutSpace(e.spaceId, 4);
-        break;
-      case 'door':
-        w.doors.swingSpace(e.spaceId);
-        break;
-      case 'equipment':
-        w.equipment.activate(e.spaceId, 6);
         break;
       case 'shadow':
         w.shadows.walk(e.spaceId, 4, e.seed);

@@ -261,7 +261,7 @@ describe('MAP_002 room: ghost events', () => {
 
   it('puts no anomaly information in a ghost event', () => {
     const { a } = collectGhosts(5, 400);
-    for (const e of a.sock.of('ghostEvent')) expect(JSON.stringify(e)).not.toMatch(/anomaly|answer|HA\d{3}|T-/i);
+    for (const e of a.sock.of('ghostEvent')) expect(JSON.stringify(e)).not.toMatch(/anomaly|answer|HA\d{3}|HE\d{2}|T-/i);
   });
 
   it('a haunt after a tie goes to the haunted player only', () => {

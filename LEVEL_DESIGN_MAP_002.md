@@ -183,7 +183,7 @@ Each ghost needs its own silhouette, visibility condition, movement profile, and
 | The Lost Child | Ends of MC1 and SC1 | Appears at corridor ends | Runs away when approached | Child's voice from other rooms |
 | The Doctor | Doctor Office, Examination Room | Seen through door gaps | Static | Vanishes when the door closes |
 | The Reflection | Staff Locker Room, Doctor Office, Patient Room 01 (mirrors) **[Approved, O-8]** | Only in mirrors | Mirrors the player's movement | Appears and disappears instantly |
-| The Forgotten | Morgue, Cold Storage | Appears near the door | Slowly walks toward the player | Vanishes when observed |
+| The Forgotten | Cold Storage, Autopsy Room (not the Morgue: it belongs to anomaly events HE01 and HE02) | Appears near the door | Slowly walks toward the player | Vanishes when observed |
 | The Crawler | Under beds and tables | Seen as a low shadow | Fast crawl when unobserved | Stops when observed |
 | The Surgeon | Operating Room | Appears when its door opens | Walks into the room | Operating-room lamp flickers |
 | The Silent Patient | Isolation Room | Seated and still | Slow head turn | Appears far from a partly open door |
@@ -200,12 +200,48 @@ Long-distance sightings (The Patient, The Silent Patient, The Lost Child) are vi
 
 - Ghost events never register as anomalies.
 - Ghost events never change anomaly answers or RoundManager validation.
+- **Ghost or anomaly? [Approved 2026-12-21]** A ghost is a figure that appears and leaves **nothing** behind. An anomaly is an **object** that does something and leaves a **trace that stays** until the round ends. Ghosts therefore never move or wake up objects.
 - Shared events (main appearances, shared environment changes) are server-authoritative.
 - Individual details (whispers, perspective visuals, personal impressions) are handled per client.
 
 ### 6.4 Environmental effects **[Approved: Environmental Effects]**
 
-Examples allowed: flickering lights, doors opening or closing, sounds from nearby rooms, shadows on walls, medical equipment activating, changes in ambience.
+Allowed for ghosts: flickering lights, blackouts, sounds from nearby rooms, shadows on walls, flashlight trouble, changes in ambience.
+
+Removed from ghosts on 2026-12-21 (they leave a trace or make an object act, so they are anomaly events now): doors swinging, medical equipment activating.
+
+### 6.5 Anomaly events **[Approved 2026-12-21]**
+
+The 20 starter anomalies (objects missing, turned or added) were too hard to notice in 30 rooms. They are replaced by 22 events in which an object visibly does something. Each has a trigger, a short action and a final state that stays, so a player who missed the moment can still find it. Data: `src/world/maps/abandoned-hospital/events/HospitalEventDefs.ts`; props: `EventPropsA.ts`, `EventPropsB.ts`.
+
+Triggers (checked on each player's own screen): **look away** (it changes after the player has looked at it and turned away), **near** (within a radius in the same room), **enter** (walks into the room), **behind** (in the room, object behind the player), **ahead** (looks at it from 3.5 to 11 m). Lure events play a sound while they wait.
+
+| Id | Room | Trigger | What happens | What stays |
+|---|---|---|---|---|
+| HE01 | Morgue | knocking (lure), near 2.6 m | A drawer shoots out, the corpse lunges up (jump scare: sting and flash), falls back | Drawer open, an arm hanging over the side |
+| HE02 | Morgue | look away | The sheet slides to the floor, the face turns toward the player | Uncovered corpse facing the player, sheet on the floor |
+| HE03 | Autopsy Room | look away | The corpse on the table is sitting up | Sitting, head turned to the player |
+| HE04 | Cold Storage | near 3.2 m | The freezer door is pounded from inside, cracks open, cold air | Door ajar, frost handprints |
+| HE05 | Patient Ward A | look away | An empty bed has someone under the blanket | The shape stays and breathes |
+| HE06 | Patient Ward B | behind, 8 m | A wheelchair rolls after the player | Stopped in the middle of the ward |
+| HE07 | Patient Room 02 | enter | The bed shakes and bangs on the floor | Bed shifted and askew |
+| HE08 | Isolation Room | near 4 m | A curtain snaps shut, a seated shadow behind it | Curtain closed, the shadow rocks |
+| HE09 | Isolation Room | enter | Six bloody handprints appear one by one on the window | Handprints |
+| HE10 | Nurse Station | ringing (lure), near 2.8 m | The phone stops, the receiver drops and swings | Receiver hanging |
+| HE11 | Nurse Station | look away | Files all over the floor, every drawer open | Same |
+| HE12 | Emergency Room | enter | A heart monitor beeps, then flatlines | Flat line, 0 |
+| HE13 | Operating Room | enter | The lamp flickers on and swings, instruments fall off the tray | Lamp on, instruments on the floor |
+| HE14 | X-Ray Room | near 3.5 m | The viewer lights up: a hand with seven fingers | Viewer lit |
+| HE15 | Pharmacy | enter | Eight bottles fall one by one and break | Shards and puddles |
+| HE16 | Examination Room | look away | The anatomy skeleton points at the player | Pointing, skull turned |
+| HE17 | Laundry Room | enter | A washing machine starts, a hand presses on its glass | Machine keeps running |
+| HE18 | Staff Locker Room | banging (lure), near 3 m | The door stops banging and creaks open | Door ajar |
+| HE19 | Staff Room | enter | The TV shows static, then a live view of the room from the ceiling | Live view |
+| HE20 | Security Room | near 2.6 m | The monitor's live camera shows a figure right behind the player (only on the screen) | Live view with the figure |
+| HE21 | Reception | enter | The counter bell rings three times, the queue display goes from 017 to 444 | 444 |
+| HE22 | Main Corridor | ahead | A gurney shoots out of Ward B across the corridor and crashes | Gurney left across the corridor |
+
+How it works: every event is an anomaly target. The anomaly system arms it (`variant: 'event'`) and restores it (`'default'`) like any other target, so single player, the server and multiplayer need no new messages. In multiplayer each player sees an event start when they trigger it.
 
 ---
 
@@ -355,9 +391,9 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 - **Elevator shape:** a freestanding 2.4 x 2.4 m cab inside the room at the approved spot, door facing the room's entrance.
 - **Vote timer:** the 15 s starts at the first vote. When every player has voted, at most 3 s remain (so a solo player is not kept waiting). Votes can change until it ends.
 - **Haunt after a tie:** the haunted player sees a close ghost 4 s into the next round (not on the result screen). Only that player sees it; it never changes the result.
-- **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. A ghost can make them swing; they never block anyone.
+- **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. They never block anyone (ghosts no longer swing them, section 6.4).
 - **Spawn P1** moved from (58, 5) to (59.5, 5): the Main Entrance's east wall stands on x = 58.
-- **Starter anomalies:** 20 object anomalies (missing, turned, or added in a corridor) in `HospitalAnomalies.ts`. The master design left anomaly targets undefined, so this set is a draft for the owner to review or replace.
+- **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21.
 - **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
 - **Sounds:** ghost sounds reuse the procedural ambient sounds (AMB03 to AMB13). The elevator's direction-C sound (detuned button and door, hum with whispers) is **not** built yet.
 

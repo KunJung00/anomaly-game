@@ -2,6 +2,10 @@
  * GhostCatalog — the ten ghosts of MAP_002 and how each behaves (LEVEL_DESIGN_MAP_002.md section 6.1a, approved).
  * Pure data. Ghost events are atmosphere only: they never register as anomalies, never change anomaly answers and
  * never touch the RoundManager.
+ *
+ * Rule (approved 2026-12-21): a ghost is a figure that appears and leaves NOTHING behind. Anything that makes an object
+ * act (doors, screens and machines waking up) belongs to the anomaly events, so ghosts only flicker or cut the light,
+ * cast a shadow, make a sound or upset the flashlight. The morgue is left to the anomaly events as well.
  */
 
 export type GhostId =
@@ -34,7 +38,7 @@ export type Visibility = 'beam' | 'always' | 'mirror' | 'doorLight';
 /** How its position changes. */
 export type Movement = 'static' | 'walk' | 'teleport' | 'crawl' | 'creep' | 'flee';
 
-export type EffectType = 'flicker' | 'blackout' | 'door' | 'equipment' | 'shadow' | 'flashlight' | 'sound';
+export type EffectType = 'flicker' | 'blackout' | 'shadow' | 'flashlight' | 'sound';
 
 export interface GhostEffect {
   readonly type: EffectType;
@@ -122,7 +126,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 12,
     reacts: { turnHead: 'medium' },
-    effects: [effect('equipment', 0.5), effect('sound', 1, 'AMB12')],
+    effects: [effect('flicker', 0.5), effect('sound', 1, 'AMB12')],
     height: 1.25,
   },
   {
@@ -148,7 +152,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 10,
     reacts: {},
-    effects: [effect('flicker', 2), effect('door', 6, 'AMB07')],
+    effects: [effect('flicker', 2), effect('sound', 6, 'AMB07')],
     height: 1.95,
   },
   {
@@ -168,7 +172,7 @@ export const GHOSTS: readonly GhostDef[] = [
     id: 'forgotten',
     name: 'The Forgotten',
     weight: 8,
-    spaces: ['MORGUE', 'COLD_STORAGE', 'AUTOPSY_ROOM'],
+    spaces: ['COLD_STORAGE', 'AUTOPSY_ROOM'],
     visibility: 'always',
     movement: 'creep',
     speed: 0.6,
@@ -200,7 +204,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0.8,
     duration: 12,
     reacts: {},
-    effects: [effect('door', 0.2, 'AMB07'), effect('flicker', 1), effect('equipment', 1.5), effect('flashlight', 4)],
+    effects: [effect('sound', 0.2, 'AMB07'), effect('flicker', 1), effect('shadow', 1.5), effect('flashlight', 4)],
     height: 2.0,
   },
   {
@@ -213,7 +217,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 12,
     reacts: { turnHead: 'slow' },
-    effects: [effect('equipment', 1), effect('sound', 2, 'AMB10')],
+    effects: [effect('flicker', 1), effect('sound', 2, 'AMB10')],
     height: 1.25,
   },
 ];

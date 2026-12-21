@@ -6,80 +6,107 @@ import { difficultyScore } from '../../src/anomalies/Difficulty';
 import { createRng } from '../../src/core/Random';
 import { RoundManager } from '../../src/gameplay/RoundManager';
 import { DEFAULT_RULES } from '../../src/gameplay/GameRules';
-import { ROOMS } from '../../src/world/maps/abandoned-hospital/HospitalLayout';
+import { CORRIDORS, ROOMS } from '../../src/world/maps/abandoned-hospital/HospitalLayout';
 import { HOSPITAL_ANOMALIES, HOSPITAL_BEHAVIORS } from '../../src/world/maps/abandoned-hospital/HospitalAnomalies';
-import { ALL_PROPS } from '../../src/world/maps/abandoned-hospital/HospitalPlacements';
+import { anomalyChange, decoyChange } from '../../src/world/maps/abandoned-hospital/HospitalPatches';
 import { HospitalTargets } from '../../src/world/maps/abandoned-hospital/HospitalTargets';
+import { HOSPITAL_EVENTS } from '../../src/world/maps/abandoned-hospital/events/HospitalEventDefs';
 
-const targetPlacements = ALL_PROPS.filter((p) => p.target);
-
-/** A HospitalTargets with a plain Group for every target prop (no renderer, no physics). */
-function makeTargets(): HospitalTargets {
+/** A HospitalTargets with a stand-in event for every anomaly (no renderer, no physics). */
+function makeTargets(): { targets: HospitalTargets; armed: Map<string, boolean> } {
   const targets = new HospitalTargets();
-  for (const p of targetPlacements) {
-    const object = new Group();
-    object.rotation.y = p.rot;
-    targets.register({ id: p.target as string, object, collider: null, home: { x: p.x, y: p.lift, z: -p.y, yaw: p.rot }, extra: p.hidden ?? false });
+  const armed = new Map<string, boolean>();
+  for (const e of HOSPITAL_EVENTS) {
+    armed.set(e.targetId, false);
+    targets.register({
+      id: e.targetId,
+      object: new Group(),
+      collider: null,
+      home: { x: e.x, y: 0, z: -e.y, yaw: 0 },
+      extra: false,
+      event: { isArmed: () => armed.get(e.targetId) === true, setArmed: (on) => armed.set(e.targetId, on) },
+    });
   }
-  return targets;
+  return { targets, armed };
 }
 
-const zoneOf = (x: number, y: number): string | undefined =>
-  ROOMS.find((r) => x >= r.rect.x0 && x < r.rect.x1 && y >= r.rect.y0 && y < r.rect.y1 && r.id !== 'MAIN_ENTRANCE')?.zone;
+const spaceRect = (id: string) => ROOMS.find((r) => r.id === id)?.rect ?? CORRIDORS.find((c) => c.id === id)?.rect;
 
-describe('Hospital anomalies (starter set)', () => {
-  it('has 20 enabled definitions with unique ids and a behaviour each', () => {
-    expect(HOSPITAL_ANOMALIES).toHaveLength(20);
-    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.id)).size).toBe(20);
+describe('Hospital anomalies (events)', () => {
+  it('has the 22 approved events, enabled, with unique ids, targets and a behaviour each', () => {
+    expect(HOSPITAL_ANOMALIES).toHaveLength(22);
+    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.id)).size).toBe(22);
+    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.targetId)).size).toBe(22);
     for (const a of HOSPITAL_ANOMALIES) {
       expect(a.enabled).toBe(true);
+      expect(a.primaryType).toBe('event');
       expect(HOSPITAL_BEHAVIORS[a.id], a.id).toBeDefined();
       expect(difficultyScore(a.scores)).toBeGreaterThan(0);
       expect(a.spawnWeight).toBeGreaterThan(0);
     }
   });
 
-  it('points every anomaly at an existing target, one anomaly per target', () => {
-    const ids = new Set(targetPlacements.map((p) => p.target));
-    expect(ids.size).toBe(targetPlacements.length);
-    const used = HOSPITAL_ANOMALIES.map((a) => a.targetId);
-    expect(new Set(used).size).toBe(used.length);
-    for (const t of used) expect(ids.has(t), t).toBe(true);
-  });
-
-  it('says the right zone for every target that stands in a room', () => {
+  it('has no anomaly that is only a missing or turned object any more', () => {
     for (const a of HOSPITAL_ANOMALIES) {
-      const p = targetPlacements.find((t) => t.target === a.targetId);
-      expect(p).toBeDefined();
-      if (!p || p.hidden) continue;
-      expect(zoneOf(p.x, p.y), a.id).toBe(a.areaId);
+      expect(a.secondaryTags).not.toContain('missing');
+      expect(a.secondaryTags).not.toContain('turned');
+      expect(a.name).not.toMatch(/is missing|is turned/i);
     }
   });
 
-  it('applies, verifies and restores every anomaly through the shared AnomalyManager', () => {
-    const targets = makeTargets();
+  it('places every event inside the room or corridor it watches, in the right zone', () => {
+    for (const e of HOSPITAL_EVENTS) {
+      const r = spaceRect(e.space);
+      expect(r, e.id).toBeDefined();
+      if (!r) continue;
+      // the anchor may sit on the wall surface (windows, screens, doors), so allow the wall's half thickness
+      expect(e.x, e.id).toBeGreaterThanOrEqual(r.x0 - 0.2);
+      expect(e.x, e.id).toBeLessThanOrEqual(r.x1 + 0.2);
+      expect(e.y, e.id).toBeGreaterThanOrEqual(r.y0 - 0.2);
+      expect(e.y, e.id).toBeLessThanOrEqual(r.y1 + 0.2);
+      const room = ROOMS.find((x) => x.id === e.space);
+      if (room) expect(e.zone, e.id).toBe(room.zone);
+    }
+  });
+
+  it('lures the player with a sound only where the event waits for them to come close', () => {
+    for (const e of HOSPITAL_EVENTS.filter((x) => x.lure)) expect(e.trigger.kind, e.id).toBe('near');
+  });
+
+  it('arms, verifies and restores every event through the shared AnomalyManager', () => {
+    const { targets, armed } = makeTargets();
     const manager = new AnomalyManager(HOSPITAL_ANOMALIES, targets, HOSPITAL_BEHAVIORS, null);
+    expect(targets.nonNormalTargets()).toEqual([]);
     for (const a of HOSPITAL_ANOMALIES) {
       expect(manager.activate(a.id), a.id).toEqual({ ok: true });
-      expect(targets.isNormal(a.targetId), `${a.id} changed nothing`).toBe(false);
+      expect(armed.get(a.targetId), a.id).toBe(true);
+      expect(targets.isNormal(a.targetId)).toBe(false);
       expect(manager.deactivate(a.id), a.id).toEqual({ ok: true });
-      expect(targets.isNormal(a.targetId), `${a.id} did not restore`).toBe(true);
+      expect(armed.get(a.targetId), a.id).toBe(false);
     }
     expect(targets.nonNormalTargets()).toEqual([]);
   });
 
-  it('hides the added props until an anomaly adds them', () => {
-    const targets = makeTargets();
-    for (const p of targetPlacements.filter((t) => t.hidden)) expect(targets.positionOf(p.target as string)).toBeDefined();
+  it('applies the server changes: an anomaly arms its event, a decoy changes nothing', () => {
+    const { targets, armed } = makeTargets();
     const manager = new AnomalyManager(HOSPITAL_ANOMALIES, targets, HOSPITAL_BEHAVIORS, null);
-    expect(targets.nonNormalTargets()).toEqual([]);
-    manager.activate('HA016');
-    expect(targets.nonNormalTargets()).toEqual(['T-X-WHEELCHAIR-MC1']);
+    const a = HOSPITAL_ANOMALIES[0]!;
+    const real = anomalyChange(a);
+    const decoy = decoyChange(a.targetId);
+    expect(real.patch).toEqual({ visible: true, yawOffset: 0, variant: 'event', faces: {} });
+    expect(decoy.patch).toEqual({ visible: true, yawOffset: 0, variant: 'default', faces: {} });
+    // same shape, so a client cannot tell them apart before the event happens
+    expect(Object.keys(real.patch).sort()).toEqual(Object.keys(decoy.patch).sort());
+    expect(manager.applyChange({ targetId: decoy.targetId, patch: decoy.patch, cue: null })).toEqual({ ok: true });
+    expect(armed.get(a.targetId)).toBe(false);
+    expect(manager.applyChange({ targetId: real.targetId, patch: real.patch, cue: null })).toEqual({ ok: true });
+    expect(armed.get(a.targetId)).toBe(true);
     expect(manager.reset()).toEqual({ ok: true });
+    expect(armed.get(a.targetId)).toBe(false);
   });
 
   it('runs a full session with the existing RoundManager: right and wrong decisions', () => {
-    const targets = makeTargets();
+    const { targets } = makeTargets();
     const manager = new AnomalyManager(HOSPITAL_ANOMALIES, targets, HOSPITAL_BEHAVIORS, null);
     const spawner = new AnomalySpawner(HOSPITAL_ANOMALIES, manager, createRng(7));
     const rounds = new RoundManager(
@@ -90,8 +117,7 @@ describe('Hospital anomalies (starter set)', () => {
     rounds.startSession();
     expect(rounds.publicState.phase).toBe('exploring');
     expect(manager.active).toHaveLength(1);
-    const right = rounds.submitDecision('anomaly');
-    expect(right?.correct).toBe(true);
+    expect(rounds.submitDecision('anomaly')?.correct).toBe(true);
     rounds.nextRound();
     expect(manager.active).toHaveLength(1);
     const wrong = rounds.submitDecision('normal');
@@ -100,12 +126,11 @@ describe('Hospital anomalies (starter set)', () => {
   });
 
   it('never reveals the answer in the public state', () => {
-    const targets = makeTargets();
+    const { targets } = makeTargets();
     const manager = new AnomalyManager(HOSPITAL_ANOMALIES, targets, HOSPITAL_BEHAVIORS, null);
     const spawner = new AnomalySpawner(HOSPITAL_ANOMALIES, manager, createRng(1));
     const rounds = new RoundManager(DEFAULT_RULES, { reset: () => manager.reset(), spawn: (s) => spawner.spawn(s) }, createRng(1));
     rounds.startSession();
-    const json = JSON.stringify(rounds.publicState);
-    expect(json).not.toMatch(/HA\d{3}|T-/);
+    expect(JSON.stringify(rounds.publicState)).not.toMatch(/HE\d{2}|T-EV/);
   });
 });

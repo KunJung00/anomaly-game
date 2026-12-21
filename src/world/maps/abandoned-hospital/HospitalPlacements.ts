@@ -17,7 +17,7 @@ interface Opts {
   readonly variant?: number;
   /** Extra turn in degrees, so damaged props do not all look straight. */
   readonly skew?: number;
-  /** Anomaly target id (see HospitalAnomalies). */
+  /** Anomaly target id. Unused since the hospital anomalies became events (events/HospitalEvents). */
   readonly target?: string;
   /** Absent in the normal state; an anomaly adds it. */
   readonly hidden?: boolean;
@@ -79,7 +79,7 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     at('counter', 21, 3, 0),
     at('computer', 20.4, 3, 180, { lift: 1.06 }),
     at('phone', 22.1, 3.1, 0, { lift: 1.06 }),
-    at('officeChair', 21, 1.6, 0, { variant: 1, target: 'T-CHAIR-RECEPTION' }),
+    at('officeChair', 21, 1.6, 0, { variant: 1 }),
     W('RECEPTION', 'W', 'filingCabinet', 11),
     W('RECEPTION', 'N', 'clock', 31, { lift: 2.4 }),
     W('RECEPTION', 'E', 'exitSign', 7, { lift: 2.9 }),
@@ -92,8 +92,8 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('MAIN_LOBBY', 'N', 'benchRow', 52),
     W('MAIN_LOBBY', 'S', 'benchRow', 38),
     W('MAIN_LOBBY', 'S', 'benchRow', 42.5),
-    at('wheelchair', 40, 9, 0, { skew: 20, target: 'T-WHEELCHAIR-LOBBY' }),
-    at('ivStand', 41.2, 9.4, 0, { target: 'T-IVSTAND-LOBBY' }),
+    at('wheelchair', 40, 9, 0, { skew: 20 }),
+    at('ivStand', 41.2, 9.4, 0),
     at('gurney', 68.8, 11.3, 0),
     W('MAIN_LOBBY', 'E', 'boxes', 2),
     at('desk', 52, 10.5, 0),
@@ -109,7 +109,6 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('SECURITY', 'E', 'lockerRow', 4),
     W('SECURITY', 'W', 'filingCabinet', 2),
     W('SECURITY', 'N', 'clock', 72.5, { lift: 2.4 }),
-    at('monitor', 73, 12.8, 180),
     W('SECURITY', 'S', 'bin', 80),
   ],
 
@@ -127,7 +126,7 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     at('ivStand', 2.9, 24.4),
     at('ivStand', 2.9, 27.2),
     at('curtain', 3.4, 24.4, 90),
-    at('wheelchair', 13, 21.5, 0, { skew: 200, target: 'T-WHEELCHAIR-WARDA' }),
+    at('wheelchair', 13, 21.5, 0, { skew: 200 }),
     W('PATIENT_WARD_A', 'S', 'cabinet', 14),
     W('PATIENT_WARD_A', 'N', 'clock', 15, { lift: 2.4 }),
     W('PATIENT_WARD_A', 'E', 'exitSign', 25, { lift: 2.9 }),
@@ -136,10 +135,8 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
   NURSE_STATION: [
     W('NURSE_STATION', 'N', 'counter', 20.9),
     at('computer', 20.3, 31.3, 180, { lift: 1.06 }),
-    at('phone', 21.8, 31.3, 0, { lift: 1.06 }),
     at('officeChair', 21, 29.9, 0),
-    W('NURSE_STATION', 'S', 'filingCabinet', 20.4),
-    W('NURSE_STATION', 'S', 'cabinet', 27.6, { target: 'T-CABINET-NURSE' }),
+    W('NURSE_STATION', 'S', 'cabinet', 27.6),
     W('NURSE_STATION', 'E', 'clock', 29.5, { lift: 2.4 }),
     W('NURSE_STATION', 'W', 'bin', 29),
   ],
@@ -153,8 +150,7 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('PATIENT_WARD_B', 'W', 'bed', 22.7),
     W('PATIENT_WARD_B', 'W', 'bed', 28.4),
     W('PATIENT_WARD_B', 'W', 'bed', 30.9, { variant: 1 }),
-    at('gurney', 35.5, 26, 90, { target: 'T-GURNEY-WARDB' }),
-    at('wheelchair', 43, 25, 0, { skew: 100, variant: 1, target: 'T-WHEELCHAIR-WARDB' }),
+    at('gurney', 35.5, 26, 90),
     at('ivStand', 44.8, 22),
     at('ivStand', 33.0, 29.5),
     W('PATIENT_WARD_B', 'S', 'cabinet', 34),
@@ -171,7 +167,6 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('PATIENT_ROOM_01', 'N', 'clock', 57, { lift: 2.4 }),
   ],
   PATIENT_ROOM_02: [
-    W('PATIENT_ROOM_02', 'E', 'bed', 21, { target: 'T-BED-ROOM02' }),
     at('wheelchair', 62, 27, 0, { skew: 70, variant: 1 }),
     at('curtain', 66.3, 27, 90),
     W('PATIENT_ROOM_02', 'W', 'cabinet', 29),
@@ -191,9 +186,9 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     at('ivStand', 87, 25.5),
     at('ivStand', 90, 24.5),
     at('monitor', 86.3, 27, 90),
-    at('curtain', 85.5, 25, 90, { target: 'T-CURTAIN-ISO' }),
+    at('curtain', 85.5, 25, 90),
     at('curtain', 91.5, 25, 90),
-    at('wheelchair', 93.5, 30, 0, { skew: 225, target: 'T-WHEELCHAIR-ISO' }),
+    at('wheelchair', 93.5, 30, 0, { skew: 225 }),
     W('ISOLATION_ROOM', 'W', 'bin', 31),
     W('ISOLATION_ROOM', 'E', 'cabinet', 21),
   ],
@@ -201,13 +196,12 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
   // ---------------------------------------------------------------- Zone C — Medical
   EMERGENCY_ROOM: [
     W('EMERGENCY_ROOM', 'W', 'gurney', 38.9),
-    W('EMERGENCY_ROOM', 'W', 'gurney', 41.2, { variant: 1, target: 'T-GURNEY-ER' }),
+    W('EMERGENCY_ROOM', 'W', 'gurney', 41.2, { variant: 1 }),
     W('EMERGENCY_ROOM', 'W', 'gurney', 43.5),
     W('EMERGENCY_ROOM', 'W', 'gurney', 45.8),
     W('EMERGENCY_ROOM', 'E', 'cabinet', 39),
     W('EMERGENCY_ROOM', 'E', 'cabinet', 43),
     W('EMERGENCY_ROOM', 'E', 'cabinet', 47),
-    at('monitor', 10.3, 41, 90),
     at('wheelchair', 5, 44, 0),
     at('ivStand', 2.9, 40),
     W('EMERGENCY_ROOM', 'E', 'clock', 45, { lift: 2.4 }),
@@ -215,7 +209,6 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
   ],
   OPERATING_ROOM: [
     at('operatingTable', 18, 43, 0),
-    at('operatingLamp', 18, 42.6, 0, { target: 'T-LAMP-OR' }),
     at('monitor', 20.8, 43.5, 90),
     at('monitor', 15.2, 43.5, -90),
     W('OPERATING_ROOM', 'W', 'cabinet', 39),
@@ -266,7 +259,7 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('MEDICAL_STORAGE', 'W', 'shelf', 47.5),
     W('MEDICAL_STORAGE', 'N', 'shelf', 62),
     W('MEDICAL_STORAGE', 'N', 'shelf', 70),
-    W('MEDICAL_STORAGE', 'S', 'boxes', 62.5, { target: 'T-BOXES-MEDSTORE' }),
+    W('MEDICAL_STORAGE', 'S', 'boxes', 62.5),
     W('MEDICAL_STORAGE', 'S', 'lockerRow', 70),
     at('cart', 66, 43, 90, { variant: 1 }),
   ],
@@ -370,10 +363,9 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
   LAUNDRY_ROOM: [
     W('LAUNDRY_ROOM', 'N', 'laundryMachine', 49.5),
     W('LAUNDRY_ROOM', 'N', 'laundryMachine', 50.4),
-    W('LAUNDRY_ROOM', 'N', 'laundryMachine', 51.3),
     W('LAUNDRY_ROOM', 'N', 'laundryMachine', 52.2),
     at('cart', 57, 58, 0, { variant: 1 }),
-    at('cart', 57, 60.5, 0, { target: 'T-CART-LAUNDRY' }),
+    at('cart', 57, 60.5, 0),
     W('LAUNDRY_ROOM', 'E', 'boxes', 64),
     W('LAUNDRY_ROOM', 'S', 'bin', 58),
     at('pipe', 54, 62, 0),
@@ -386,7 +378,7 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
     W('MORGUE', 'W', 'coldDrawers', 60),
     W('MORGUE', 'E', 'coldDrawers', 60),
     at('gurney', 62.5, 57.5, 0, { variant: 1 }),
-    at('gurney', 67.5, 57.5, 0, { target: 'T-GURNEY-MORGUE' }),
+    at('gurney', 67.5, 57.5, 0),
     at('pipe', 65, 63, 0),
     W('MORGUE', 'S', 'bin', 68.5),
   ],
@@ -424,13 +416,10 @@ export const PROPS_BY_ROOM: Readonly<Record<string, readonly PropPlacement[]>> =
   ],
 };
 
-/** Props that stand in the corridors. They are absent until an anomaly adds them (the corridors are empty normally). */
-export const CORRIDOR_PROPS: readonly PropPlacement[] = [
-  at('wheelchair', 47, 16, 0, { target: 'T-X-WHEELCHAIR-MC1', hidden: true }),
-  at('gurney', 16, 16, 90, { target: 'T-X-GURNEY-MC1', hidden: true }),
-  at('ivStand', 70, 16.2, 0, { target: 'T-X-IVSTAND-MC1', hidden: true }),
-  at('wheelchair', 13, 34, 0, { skew: 40, target: 'T-X-WHEELCHAIR-SC1', hidden: true }),
-  at('gurney', 48, 52, 90, { target: 'T-X-GURNEY-SC2', hidden: true }),
-];
+/**
+ * Props that stand in the corridors: none. The corridors are empty; the gurney that shoots across the main corridor is
+ * an anomaly event (events/HospitalEventDefs, HE22), not a placement.
+ */
+export const CORRIDOR_PROPS: readonly PropPlacement[] = [];
 
 export const ALL_PROPS: readonly PropPlacement[] = [...Object.values(PROPS_BY_ROOM).flat(), ...CORRIDOR_PROPS];

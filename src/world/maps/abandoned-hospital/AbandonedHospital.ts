@@ -4,8 +4,8 @@ import type { GameMap } from '../../GameMap';
 import { HospitalBlockout } from './HospitalBlockout';
 import { HospitalDoors } from './HospitalDoors';
 import { HospitalElevator } from './HospitalElevator';
-import { HospitalEquipment } from './HospitalEquipment';
 import { HospitalShadows } from './HospitalShadows';
+import { HospitalEvents } from './events/HospitalEvents';
 import { HospitalLighting } from './HospitalLighting';
 import { areaNameAtPlan, PLAYER_SPAWN_PLAN } from './HospitalLayout';
 
@@ -26,7 +26,8 @@ export class AbandonedHospital implements GameMap {
   readonly lighting: HospitalLighting;
   readonly elevator: HospitalElevator;
   readonly doors: HospitalDoors;
-  readonly equipment: HospitalEquipment;
+  /** The anomaly events (each one an anomaly target). */
+  readonly events: HospitalEvents;
   readonly shadows: HospitalShadows;
   /** Props that anomalies may change. */
   get targets() {
@@ -43,9 +44,10 @@ export class AbandonedHospital implements GameMap {
     this.lighting = new HospitalLighting(this.blockout.materials);
     this.elevator = new HospitalElevator(physics);
     this.doors = new HospitalDoors(this.blockout.materials.doorLeaf);
-    this.equipment = new HospitalEquipment();
     this.shadows = new HospitalShadows();
-    this.root.add(this.blockout.root, this.lighting.root, this.elevator.root, this.doors.root, this.equipment.root, this.shadows.root);
+    this.events = new HospitalEvents(this.blockout.materials, physics, this.blockout.models);
+    this.events.registerTargets(this.blockout.targets);
+    this.root.add(this.blockout.root, this.lighting.root, this.elevator.root, this.doors.root, this.shadows.root, this.events.root);
   }
 
   /** Tell the map where the player is, so the light pool can follow. */
@@ -64,13 +66,12 @@ export class AbandonedHospital implements GameMap {
     this.lighting.update(dt, elapsedSeconds, this.playerPlan());
     this.elevator.update(dt);
     this.doors.update(dt);
-    this.equipment.update(dt);
     this.shadows.update(dt);
   }
 
   dispose(): void {
     this.shadows.dispose();
-    this.equipment.dispose();
+    this.events.dispose();
     this.doors.dispose();
     this.elevator.dispose();
     this.lighting.dispose();

@@ -2,6 +2,7 @@ import type { Collider } from '@dimforge/rapier3d-compat';
 import type { Object3D } from 'three';
 import type { AnomalyTargets } from '../../../anomalies/AnomalyManager';
 import type { PropStatePatch } from '../../props/PropState';
+import { ARMED_VARIANT } from './events/HospitalEventDefs';
 
 /** Where a target prop started; used to restore the normal state. */
 export interface TargetHome {
@@ -18,6 +19,11 @@ export interface TargetRecord {
   readonly home: TargetHome;
   /** Absent in the normal state: an anomaly adds it. */
   readonly extra: boolean;
+  /** An anomaly event (see events/HospitalEvents): variant 'event' arms it, 'default' restores it. */
+  readonly event?: {
+    isArmed(): boolean;
+    setArmed(armed: boolean): void;
+  };
 }
 
 const YAW_EPSILON = 1e-4;
@@ -59,11 +65,17 @@ export class HospitalTargets implements AnomalyTargets {
   }
 
   normalPatch(targetId: string): PropStatePatch {
-    return { visible: !this.get(targetId).extra, yawOffset: 0 };
+    const r = this.get(targetId);
+    return r.event ? { visible: true, yawOffset: 0, variant: 'default' } : { visible: !r.extra, yawOffset: 0 };
   }
 
   applyPatch(targetId: string, patch: PropStatePatch): void {
     const r = this.get(targetId);
+    if (r.event) {
+      // An event target: only its variant means something (the object itself never hides or turns as a whole).
+      if (patch.variant !== undefined) r.event.setArmed(patch.variant === ARMED_VARIANT);
+      return;
+    }
     if (patch.visible !== undefined) {
       r.object.visible = patch.visible;
       r.collider?.setEnabled(patch.visible);
@@ -82,6 +94,12 @@ export class HospitalTargets implements AnomalyTargets {
   mismatches(targetId: string, patch: PropStatePatch): string[] {
     const r = this.get(targetId);
     const problems: string[] = [];
+    if (r.event) {
+      if (patch.variant !== undefined && r.event.isArmed() !== (patch.variant === ARMED_VARIANT)) {
+        problems.push(`event is ${r.event.isArmed() ? 'armed' : 'not armed'}, expected variant ${patch.variant}`);
+      }
+      return problems;
+    }
     if (patch.visible !== undefined && r.object.visible !== patch.visible) problems.push(`visible is ${r.object.visible}, expected ${patch.visible}`);
     if (patch.yawOffset !== undefined) {
       const actual = r.object.rotation.y - r.home.yaw;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CORRIDORS, DOORS, ELEVATOR_SPAWNS, PLAYER_SPAWNS, ROOMS } from '../../src/world/maps/abandoned-hospital/HospitalLayout';
-import { CORRIDOR_PROPS, PROPS_BY_ROOM } from '../../src/world/maps/abandoned-hospital/HospitalPlacements';
+import { ALL_PROPS, CORRIDOR_PROPS, PROPS_BY_ROOM } from '../../src/world/maps/abandoned-hospital/HospitalPlacements';
 import { ELEVATOR_FACING } from '../../src/hospital/elevator/ElevatorSpawn';
 import type { ElevatorId } from '../../src/hospital/elevator/ElevatorSpawn';
 import { FOOTPRINTS, partsOf, placementBounds } from '../../src/world/maps/abandoned-hospital/HospitalProps';
@@ -103,14 +103,9 @@ describe('Hospital props', () => {
     }
   });
 
-  it('keeps the hidden corridor props inside a corridor', () => {
-    expect(CORRIDOR_PROPS.length).toBeGreaterThan(0);
-    for (const p of CORRIDOR_PROPS) {
-      expect(p.hidden, p.target).toBe(true);
-      const b = placementBounds(p);
-      const home = CORRIDORS.find((c) => b.x0 >= c.rect.x0 && b.x1 <= c.rect.x1 && b.y0 >= c.rect.y0 + WALL_INNER && b.y1 <= c.rect.y1 - WALL_INNER);
-      expect(home, `${p.target} is not inside a corridor`).toBeDefined();
-    }
+  it('keeps the corridors empty (the corridor gurney is an anomaly event, not a prop)', () => {
+    expect(CORRIDOR_PROPS).toEqual([]);
+    expect(ALL_PROPS.some((p) => p.target), 'no prop is an anomaly target any more').toBe(false);
   });
 
   it('puts a mirror in the three Reflection rooms', () => {

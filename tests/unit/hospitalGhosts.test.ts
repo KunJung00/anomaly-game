@@ -43,7 +43,9 @@ describe('Ghost catalog', () => {
     expect(where('surgeon')).toEqual(['OPERATING_ROOM']);
     expect(where('silentPatient')).toEqual(['ISOLATION_ROOM']);
     expect(where('reflection')).toEqual(['STAFF_LOCKER_ROOM', 'DOCTOR_OFFICE', 'PATIENT_ROOM_01']);
-    expect(where('forgotten')).toEqual(expect.arrayContaining(['MORGUE', 'COLD_STORAGE']));
+    expect(where('forgotten')).toEqual(['COLD_STORAGE', 'AUTOPSY_ROOM']);
+    // the morgue belongs to the anomaly events (a corpse in a drawer, a corpse under a sheet)
+    for (const g of GHOSTS) expect(g.spaces, g.id).not.toContain('MORGUE');
   });
 
   it('gives every ghost a distinct profile (no two share visibility, movement, reactions and height)', () => {
@@ -51,8 +53,8 @@ describe('Ghost catalog', () => {
     expect(new Set(keys).size).toBe(GHOSTS.length);
   });
 
-  it('only ever uses atmosphere effects, never anything about anomalies', () => {
-    const allowed = new Set(['flicker', 'blackout', 'door', 'equipment', 'shadow', 'flashlight', 'sound']);
+  it('only uses effects that leave no trace (no doors or machines: those are anomaly events)', () => {
+    const allowed = new Set(['flicker', 'blackout', 'shadow', 'flashlight', 'sound']);
     for (const g of GHOSTS) for (const e of g.effects) expect(allowed.has(e.type)).toBe(true);
   });
 });

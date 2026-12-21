@@ -16,6 +16,7 @@ import { AbandonedHospital } from '../world/maps/abandoned-hospital/AbandonedHos
 import { Flashlight } from '../player/Flashlight';
 import { HospitalGame, LOCAL_PLAYER } from '../hospital/HospitalGame';
 import { GhostDirector } from '../hospital/ghosts/GhostDirector';
+import { EventAudio } from '../world/maps/abandoned-hospital/events/EventAudio';
 import { GHOST_BY_ID } from '../hospital/ghosts/GhostCatalog';
 import type { GhostId } from '../hospital/ghosts/GhostCatalog';
 import { HospitalHud } from '../hospital/HospitalHud';
@@ -97,6 +98,9 @@ export class Application {
   private hospitalGame: HospitalGame | null = null;
   /** MAP_002 only: ghost events (atmosphere, separate from the anomaly system). */
   private ghostDirector: GhostDirector | null = null;
+  /** Jump scare flash of an anomaly event, 0 to 1 (fades by itself). */
+  private eventFlash = 0;
+  private eventOverlay: ((dt: number) => void) | null = null;
   /** MAP_002 multiplayer: the running network game and its HUD. */
   private hospitalMulti: HospitalMultiplayerSession | null = null;
   private hospitalMpHud: HospitalHud | null = null;
@@ -180,7 +184,7 @@ export class Application {
       });
       // Test hook (only with ?test=1), like the MAP_001 hooks below.
       if (new URLSearchParams(window.location.search).get('test') === '1') {
-        (window as unknown as Record<string, unknown>).__hospital = { game: this.hospitalGame, map: environment, player, flashlight: this.flashlight, camera: cameraController };
+        (window as unknown as Record<string, unknown>).__hospital = { game: this.hospitalGame, map: environment, events: environment.events, player, flashlight: this.flashlight, camera: cameraController };
       }
     }
     const audio = new AudioSystem();
@@ -319,7 +323,7 @@ export class Application {
         areaCenter: () => null,
       });
       const director = new GhostDirector({
-        world: { lighting: hospital.lighting, doors: hospital.doors, equipment: hospital.equipment, shadows: hospital.shadows },
+        world: { lighting: hospital.lighting, shadows: hospital.shadows },
         flashlight: light.state,
         sound: (soundId, x, y, gain, ref) => {
           sounds.playAt(soundId, x, -y, gain, ref);
@@ -332,6 +336,35 @@ export class Application {
       });
       this.ghostDirector = director;
       this.sceneManager.add(director.root);
+      // Anomaly events: their sounds, the jump scare flash, and the screens that show a live camera.
+      const eventAudio = new EventAudio(audio);
+      const webgl = this.renderer.webgl;
+      const scene = this.sceneManager.scene;
+      const reduceFlashing = (): boolean => {
+        const v = settings.value.reduceFlashing;
+        if (v === 'on') return true;
+        if (v === 'off') return false;
+        return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      };
+      hospital.events.setSink({
+        sound: (id, x, y, gain, ref) => eventAudio.play(id, x, y, gain, ref),
+        flash: (amount) => {
+          this.eventFlash = Math.max(this.eventFlash, amount);
+        },
+        renderView: (camera, target) => {
+          const previous = webgl.getRenderTarget();
+          webgl.setRenderTarget(target);
+          webgl.render(scene, camera);
+          webgl.setRenderTarget(previous);
+          return true;
+        },
+      });
+      this.eventOverlay = (dt: number) => {
+        if (this.eventFlash <= 0) return;
+        this.eventFlash = Math.max(0, this.eventFlash - dt * 2.2);
+        const f = this.eventFlash;
+        scareOverlay.set(f * 0.25, Math.min(1, f * 1.2), reduceFlashing() ? 0 : f * 0.8);
+      };
       // Sound is only allowed after a user gesture; the first click or key press is that gesture.
       const unlock = (): void => {
         audio.unlock();
@@ -716,6 +749,11 @@ export class Application {
       this.hospitalGame?.update(time.delta, input);
     }
     this.ghostDirector?.update(time.delta);
+    if (environment instanceof AbandonedHospital) {
+      // Plan position and bearing (0 = north): the same convention as the ghosts' observer.
+      environment.events.update(time.delta, { x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw });
+      this.eventOverlay?.(time.delta);
+    }
     if (this.flashlight) {
       this.flashlight.update(time.delta, this.camera, player.renderPosition, this.ghostDirector?.nearestGhostDistance() ?? null, input.wasPressed('flashlightTap'));
       if (this.flashlightHint) this.flashlightHint.style.opacity = this.flashlight.state.needsRecovery ? '1' : '0';
