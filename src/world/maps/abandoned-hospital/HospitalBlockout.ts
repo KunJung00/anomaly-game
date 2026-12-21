@@ -8,6 +8,8 @@ import {
   DOOR_HEIGHT,
   DOORS,
   ELEVATOR_SPAWNS,
+  MAP_DEPTH,
+  MAP_WIDTH,
   PLAYER_SPAWNS,
   ROOMS,
   WALL_HEIGHT,
@@ -32,6 +34,10 @@ const TEXTURE_TILE = 2;
 
 /** Plan (x, y) to world (x, z). North is -Z. */
 const worldZ = (y: number): number => -y;
+
+/** True when a door opening lies on the building's outer shell, so one side of it is outside. */
+export const isExteriorDoor = (door: DoorDef): boolean =>
+  door.orient === 'h' ? door.line === 0 || door.line === MAP_DEPTH : door.line === 0 || door.line === MAP_WIDTH;
 
 /**
  * HospitalBlockout — builds MAP_002 from the HospitalLayout and HospitalPlacements data: floors, walls with
@@ -66,6 +72,7 @@ export class HospitalBlockout {
     this.buildCeilings();
     this.buildWalls();
     this.buildLintels();
+    this.buildExteriorDoors();
     this.buildProps();
     this.flush();
     this.root.add(this.models.root);
@@ -112,6 +119,23 @@ export class HospitalBlockout {
     const height = WALL_HEIGHT - DOOR_HEIGHT;
     const cy = DOOR_HEIGHT + height / 2;
     for (const door of DOORS) this.addLintel(door, cy, height);
+  }
+
+  /**
+   * A door in the outer shell (the Main Entrance's south door) leads outside, where there is no floor. It is built
+   * closed, as a solid leaf with a collider, so the player sees an exit but cannot walk out and fall off the map.
+   */
+  private buildExteriorDoors(): void {
+    for (const door of DOORS) {
+      if (!isExteriorDoor(door)) continue;
+      const material = this.materials.doorLeaf;
+      const cy = DOOR_HEIGHT / 2;
+      if (door.orient === 'h') {
+        this.addBox(door.center, cy, worldZ(door.line), door.width, DOOR_HEIGHT, WALL_THICKNESS, material, true);
+      } else {
+        this.addBox(door.line, cy, worldZ(door.center), WALL_THICKNESS, DOOR_HEIGHT, door.width, material, true);
+      }
+    }
   }
 
   private buildProps(): void {
