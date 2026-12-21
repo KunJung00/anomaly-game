@@ -19,7 +19,8 @@ import { HospitalMaterials } from './HospitalMaterials';
 import { HospitalTargets } from './HospitalTargets';
 import { ALL_PROPS } from './HospitalPlacements';
 import { FOOTPRINTS, partsOf } from './HospitalProps';
-import type { MaterialKey, PropPlacement } from './HospitalProps';
+import type { MaterialKey, PropKind, PropPlacement } from './HospitalProps';
+import { hasPropModel, HospitalPropModels } from './HospitalPropModels';
 
 const ENTRANCE_ID = 'MAIN_ENTRANCE';
 
@@ -48,7 +49,9 @@ export class HospitalBlockout {
   private readonly physics: PhysicsWorld;
   private readonly showMarkers: boolean;
   /** Merged per material and per map chunk, so the camera and the flashlight shadow can skip far chunks. */
-  private readonly batches = new Map<string, { material: Material; geometries: BufferGeometry[] }>();
+  private readonly batches = new Map<string, { material: Material; geometries: BufferGeometry[]; modelKind: PropKind | undefined }>();
+  /** Imported models for beds, wheelchairs, IV stands and bench rows (they load after the map is built). */
+  readonly models = new HospitalPropModels();
   private readonly merged: BufferGeometry[] = [];
   private readonly markerGeometries: BufferGeometry[] = [];
   private readonly markerMaterials: Material[] = [];
@@ -65,6 +68,9 @@ export class HospitalBlockout {
     this.buildLintels();
     this.buildProps();
     this.flush();
+    this.root.add(this.models.root);
+    // Only in a browser: tests build the map without a page to load files from.
+    if (typeof window !== 'undefined') void this.models.load();
   }
 
   get drawBatchCount(): number {
@@ -72,6 +78,7 @@ export class HospitalBlockout {
   }
 
   dispose(): void {
+    this.models.dispose();
     this.root.removeFromParent();
     this.merged.forEach((g) => g.dispose());
     this.markerGeometries.forEach((g) => g.dispose());
@@ -145,6 +152,9 @@ export class HospitalBlockout {
     const fp = FOOTPRINTS[p.kind];
     const cos = Math.cos(p.rot);
     const sin = Math.sin(p.rot);
+    // Kinds with an imported model keep their boxes in batches of their own, hidden once the model is in.
+    const modelKind = hasPropModel(p.kind) ? p.kind : undefined;
+    if (modelKind) this.models.addPlacement(p);
     for (const part of partsOf(p.kind, p.variant)) {
       // Local (u, v) to plan, then to world (x, -y). A plan angle is a positive rotation about the world Y axis.
       const px = p.x + part.cu * cos - part.cv * sin;
@@ -152,7 +162,7 @@ export class HospitalBlockout {
       const geometry = new BoxGeometry(part.su, part.sh, part.sv);
       geometry.rotateY(p.rot);
       geometry.translate(px, p.lift + part.ch, worldZ(py));
-      this.queue(this.materialFor(part.m), geometry);
+      this.queue(this.materialFor(part.m), geometry, modelKind);
     }
     if (fp.collide) {
       const half = p.rot / 2;
@@ -191,6 +201,7 @@ export class HospitalBlockout {
       group.add(mesh);
     }
     this.root.add(group);
+    if (hasPropModel(p.kind)) this.models.addTarget(p, group);
     let collider = null;
     if (fp.collide) {
       const half = p.rot / 2;
@@ -262,20 +273,21 @@ export class HospitalBlockout {
     }
   }
 
-  private queue(material: Material, geometry: BufferGeometry): void {
+  /** `modelKind`: the box belongs to a prop kind with an imported model (batched apart, see HospitalPropModels). */
+  private queue(material: Material, geometry: BufferGeometry, modelKind?: PropKind): void {
     geometry.computeBoundingBox();
     const box = geometry.boundingBox;
     const cx = box ? Math.floor((box.min.x + box.max.x) / 2 / CHUNK_SIZE) : 0;
     const cz = box ? Math.floor((box.min.z + box.max.z) / 2 / CHUNK_SIZE) : 0;
-    const key = `${material.uuid}|${cx}|${cz}`;
+    const key = `${material.uuid}|${cx}|${cz}|${modelKind ?? ''}`;
     const entry = this.batches.get(key);
     if (entry) entry.geometries.push(geometry);
-    else this.batches.set(key, { material, geometries: [geometry] });
+    else this.batches.set(key, { material, geometries: [geometry], modelKind });
   }
 
   /** Merge queued boxes into one mesh per material. */
   private flush(): void {
-    for (const { material, geometries } of this.batches.values()) {
+    for (const { material, geometries, modelKind } of this.batches.values()) {
       const geometry = mergeGeometries(geometries, false);
       geometries.forEach((g) => g.dispose());
       if (!geometry) continue;
@@ -286,6 +298,7 @@ export class HospitalBlockout {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       this.root.add(mesh);
+      if (modelKind) this.models.addFallback(modelKind, mesh);
     }
     this.batches.clear();
     if (this.showMarkers) this.addMarkers();

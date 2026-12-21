@@ -54,7 +54,9 @@ export const th: Record<TranslationKey, string> = {
 
   'credits.title': 'เครดิต',
   'credits.line1': 'Anomaly Game — ต้นแบบ',
-  'credits.line2': 'สร้างด้วย Three.js และ Rapier โมเดล พื้นผิว และเสียงทั้งหมดสร้างจากโค้ด (ของชั่วคราว)',
+  'credits.line2': 'สร้างด้วย Three.js และ Rapier โมเดล พื้นผิว และเสียงส่วนใหญ่สร้างจากโค้ด ส่วนรายการด้านล่างมาจากแพ็กฟรีบน itch.io',
+  'credits.assets': 'ทรัพยากรจากผู้สร้างอื่น:',
+  'credits.changes': 'เสียงถูกตัด ผสม และปรับระดับเสียง ส่วนโมเดลถูกแปลงไฟล์ ปรับขนาด และปรับสี',
   'pause.title': 'หยุดชั่วคราว',
   'pause.resume': 'เล่นต่อ',
   'pause.quit': 'กลับสู่เมนูหลัก',

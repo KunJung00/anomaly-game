@@ -1,4 +1,5 @@
 import { AREA_NEIGHBOURS } from './AmbientConfig';
+import { recordedBuffer } from '../audio/RecordedSounds';
 import { renderAmbientSamples } from './AmbientSounds';
 import { atmospherePlan, sampleLight } from './AtmospherePlan';
 import type { AtmospherePlan } from './AtmospherePlan';
@@ -112,7 +113,8 @@ export class AtmosphereManager {
       this.buffers.clear();
       this.bufferContext = context;
     }
-    let buffer = this.buffers.get(soundId);
+    // a recording (see RecordedSounds) wins over the procedural sound once it has loaded
+    let buffer = recordedBuffer(context, soundId) ?? this.buffers.get(soundId);
     if (!buffer) {
       const samples = renderAmbientSamples(soundId, context.sampleRate);
       buffer = context.createBuffer(1, samples.length, context.sampleRate);

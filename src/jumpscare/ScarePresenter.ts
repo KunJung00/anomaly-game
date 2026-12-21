@@ -3,6 +3,7 @@ import { dbToGain, TIER_CEILING_DB } from './ScareConfig';
 import { scareDef } from './ScareCatalog';
 import { planFor, sampleTrack } from './ScareProfiles';
 import type { EffectPlan } from './ScareProfiles';
+import { recordedBuffer } from '../audio/RecordedSounds';
 import { renderScareSamples } from './ScareSounds';
 import type { ScareDef, ScareEvent, ScareProfile } from './ScareTypes';
 
@@ -208,7 +209,8 @@ export class ScarePresenter {
       this.buffers.clear();
       this.bufferContext = context;
     }
-    let buffer = this.buffers.get(a.def.soundId);
+    // a recording (see RecordedSounds) wins over the procedural sound once it has loaded
+    let buffer = recordedBuffer(context, a.def.soundId) ?? this.buffers.get(a.def.soundId);
     if (!buffer) {
       const samples = renderScareSamples(a.def.soundId, context.sampleRate);
       buffer = context.createBuffer(1, samples.length, context.sampleRate);

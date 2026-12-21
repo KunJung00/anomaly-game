@@ -1,3 +1,4 @@
+import { loadRecordedSounds, recordedBuffer, RECORDED_SOUNDS } from './RecordedSounds';
 import { renderSamples, SOUND_LIBRARY } from './SoundLibrary';
 import type { SoundCue, SoundEffects, SoundPosition } from './SoundTypes';
 
@@ -105,11 +106,34 @@ export class AudioSystem implements SoundEffects {
         buffer.copyToChannel(samples as Float32Array<ArrayBuffer>, 0);
         this.buffers.set(def.id, buffer);
       }
+      const ctx = this.ctx;
+      void loadRecordedSounds(ctx).then(() => this.adoptRecorded(ctx));
     }
     void this.ctx.resume();
     for (const [key, entry] of this.active) {
       if (entry.cue.mode === 'loop' && !entry.stop) this.startLoopNodes(key, entry);
       else if (entry.cue.mode === 'once') this.playOnce(entry);
+    }
+  }
+
+  /**
+   * Use the recorded sounds that loaded in place of the procedural ones (see RecordedSounds). Loops that are
+   * already running restart with the recording; a loop that had no buffer yet (HSP01) starts now.
+   */
+  private adoptRecorded(ctx: AudioContext): void {
+    if (this.ctx !== ctx) return;
+    const swapped = new Set<string>();
+    for (const def of RECORDED_SOUNDS) {
+      const buffer = recordedBuffer(ctx, def.id);
+      if (!buffer || def.id.startsWith('AMB') || def.id.startsWith('SCR')) continue;
+      this.buffers.set(def.id, buffer);
+      swapped.add(def.id);
+    }
+    for (const [key, entry] of this.active) {
+      if (entry.cue.mode !== 'loop' || !swapped.has(entry.cue.soundId)) continue;
+      entry.stop?.();
+      entry.stop = null;
+      if (ctx.state !== 'closed') this.startLoopNodes(key, entry);
     }
   }
 

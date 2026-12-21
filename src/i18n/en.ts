@@ -56,7 +56,9 @@ export const en = {
   // Credits and pause
   'credits.title': 'Credits',
   'credits.line1': 'Anomaly Game — prototype.',
-  'credits.line2': 'Built with Three.js and Rapier. All models, textures and sounds are generated in code (placeholders).',
+  'credits.line2': 'Built with Three.js and Rapier. Most models, textures and sounds are generated in code; the assets below come from free packs on itch.io.',
+  'credits.assets': 'Third-party assets:',
+  'credits.changes': 'Sounds were trimmed, mixed and re-levelled; models were converted, scaled and tinted.',
   'pause.title': 'Paused',
   'pause.resume': 'Resume',
   'pause.quit': 'Quit to Main Menu',

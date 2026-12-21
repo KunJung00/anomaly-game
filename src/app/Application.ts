@@ -26,6 +26,7 @@ import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
 import { AudioSystem } from '../audio/AudioSystem';
+import { HOSPITAL_AMBIENCE } from '../audio/HospitalAudio';
 import { STATION_AMBIENCE } from '../audio/StationAudio';
 import { browserNetworkDeps } from '../multiplayer/NetworkClient';
 import { browserRoomDeps, RoomClient } from '../multiplayer/RoomClient';
@@ -206,6 +207,10 @@ export class Application {
         (window as unknown as Record<string, unknown>).__audio = audio;
         (window as unknown as Record<string, unknown>).__player = player;
       }
+    }
+    if (environment instanceof AbandonedHospital) {
+      for (const emitter of HOSPITAL_AMBIENCE) audio.startCue(emitter.key, emitter.cue, emitter.position);
+      if (new URLSearchParams(window.location.search).get('test') === '1') (window as unknown as Record<string, unknown>).__audio = audio;
     }
     const settings = new SettingsStore(safeStorage());
     /** Language the 3D signs were painted in (the map is built before the settings are read). */

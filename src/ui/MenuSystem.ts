@@ -1,6 +1,7 @@
 import type { RoomClient } from '../multiplayer/RoomClient';
 import type { Settings, SettingsStore } from './Settings';
 import { introPages } from './Intro';
+import { ASSET_CREDITS, creditLine } from './AssetCredits';
 import type { ReopenScreen } from './MapSelect';
 import type { MapId } from '../multiplayer/messages/Messages';
 import { SETTING_LIMITS } from './Settings';
@@ -347,6 +348,9 @@ export class MenuSystem {
     panel.append(
       el('div', 'menu-note', t('credits.line1')),
       el('div', 'menu-note', t('credits.line2')),
+      el('div', 'menu-note', t('credits.assets')),
+      ...ASSET_CREDITS.map((c) => el('div', 'menu-note', creditLine(c))),
+      el('div', 'menu-note', t('credits.changes')),
     );
     this.back(panel, 'main');
   }

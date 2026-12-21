@@ -23,6 +23,7 @@ import type { PropRecord } from '../../props/PropRegistry';
 import { PROP_TYPES } from '../../props/PropTypes';
 import type { PropStatePatch } from '../../props/PropState';
 import type { FaceDef, PropParams, PropTypeId } from '../../props/PropTypes';
+import { hasStationModel, StationPropModels } from './StationPropModels';
 
 /** Yaw that turns a prop's local +Z (its front) toward the facing direction. */
 const FACING_YAW: Record<Facing, number> = { S: 0, N: Math.PI, E: Math.PI / 2, W: -Math.PI / 2 };
@@ -79,6 +80,10 @@ export class StationProps {
   private readonly bodies = new Map<string, Mesh>();
   private readonly variantGeometries = new Map<string, BufferGeometry>();
   private readonly placementById = new Map<string, PropPlacement>();
+  /** Decor of types with an imported model, merged apart so it can be hidden once the model is in. */
+  private readonly modelDecor = new Map<PropTypeId, BufferGeometry[]>();
+  /** Imported models for benches and trash bins (they load after the station is built). */
+  readonly models = new StationPropModels();
 
   constructor(physics: PhysicsWorld) {
     this.physics = physics;
@@ -88,6 +93,9 @@ export class StationProps {
     }
     this.flushDecor();
     this.root.add(this.buildLamps(WARM_WALL_LAMPS, 0xfff0c8, 1.4), this.buildLamps(EMERGENCY_LAMPS, 0xff3a2a, 1.6));
+    this.root.add(this.models.root);
+    // Only in a browser: tests build the station without a page to load files from.
+    if (typeof window !== 'undefined') void this.models.load();
   }
 
   /** Number of separately drawn prop meshes (bodies + faces + merged decor + lamps). */
@@ -98,6 +106,7 @@ export class StationProps {
   private decorMerged = false;
 
   dispose(): void {
+    this.models.dispose();
     this.root.removeFromParent();
     this.typeGeometries.forEach((g) => g.dispose());
     this.variantGeometries.forEach((g) => g.dispose());
@@ -262,6 +271,7 @@ export class StationProps {
       const body = new Mesh(geometry, this.bodyMaterial);
       this.bodies.set(p.id, body);
       object.add(body);
+      if (hasStationModel(p.type)) this.models.addTarget(p.type, object, body);
       this.individualMeshCount += 1;
       (type.faces ?? []).forEach((face, i) => {
         const content = p.content?.[i];
@@ -284,7 +294,15 @@ export class StationProps {
         new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw),
         new Vector3(1, 1, 1),
       );
-      this.decor.push(geometry.clone().applyMatrix4(matrix));
+      const placed = geometry.clone().applyMatrix4(matrix);
+      if (hasStationModel(p.type)) {
+        this.models.addPlacement(p.type, matrix);
+        const list = this.modelDecor.get(p.type);
+        if (list) list.push(placed);
+        else this.modelDecor.set(p.type, [placed]);
+      } else {
+        this.decor.push(placed);
+      }
     }
 
     this.registry.register({
@@ -373,6 +391,17 @@ export class StationProps {
   }
 
   private flushDecor(): void {
+    for (const [type, list] of this.modelDecor) {
+      const merged = mergeGeometries(list, false);
+      list.forEach((g) => g.dispose());
+      this.extraGeometries.push(merged);
+      const mesh = new Mesh(merged, this.bodyMaterial);
+      mesh.name = `station_decor_${type}`;
+      this.root.add(mesh);
+      this.models.addFallback(type, mesh);
+      this.individualMeshCount += 1;
+    }
+    this.modelDecor.clear();
     if (this.decor.length === 0) {
       return;
     }
