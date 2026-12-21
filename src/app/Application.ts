@@ -34,6 +34,9 @@ import { RemotePlayers } from '../multiplayer/RemotePlayers';
 import { GameHud } from '../ui/GameHud';
 import { makeRevealShot } from '../ui/RevealShot';
 import { MenuSystem } from '../ui/MenuSystem';
+import { mapUrl, reopenScreen } from '../ui/MapSelect';
+import type { ReopenScreen } from '../ui/MapSelect';
+import type { MapId } from '../multiplayer/messages/Messages';
 import { QUALITY_PIXEL_RATIO, SettingsStore } from '../ui/Settings';
 import type { KeyValueStorage, Settings } from '../ui/Settings';
 import { areaAt, AREAS } from '../world/maps/abandoned-station/StationLayout';
@@ -220,6 +223,7 @@ export class Application {
         environment.refreshLanguage?.();
       }
       hint.textContent = t('hint.capture');
+      if (this.flashlightHint) this.flashlightHint.textContent = t('hosp.flashlightOut');
       document.documentElement.lang = s.language;
     };
     applySettings(settings.value);
@@ -337,6 +341,7 @@ export class Application {
       }
     }
 
+    const selectMap = (map: MapId, screen: ReopenScreen): void => window.location.assign(mapUrl(window.location.href, map, screen));
     let menu: MenuSystem | null = null;
     let rooms: RoomClient | null = null;
     if (game) {
@@ -350,6 +355,8 @@ export class Application {
       };
       rooms = new RoomClient(browserRoomDeps(browserNetworkDeps()));
       menu = new MenuSystem(this.root, settings, {
+        map: 'MAP_001',
+        selectMap,
         startGame: () => {
           controller.restart();
           scares.resetSession();
@@ -386,6 +393,8 @@ export class Application {
       rooms = new RoomClient(browserRoomDeps(browserNetworkDeps()));
       rooms.map = 'MAP_002';
       menu = new MenuSystem(this.root, settings, {
+        map: 'MAP_002',
+        selectMap,
         startGame: () => {
           hg.restart();
           begin();
@@ -541,6 +550,13 @@ export class Application {
     } else if (game || this.hospitalGame) {
       this.setMode('menu');
       // A room kept from before a reload is only offered in the menu ("Rejoin"); the game never joins by itself.
+      const reopen = reopenScreen(window.location.search);
+      if (reopen) {
+        menu?.show(reopen);
+        const url = new URL(window.location.href);
+        url.searchParams.delete('open');
+        window.history.replaceState(null, '', url);
+      }
     } else {
       this.setMode('playing');
     }
@@ -803,7 +819,7 @@ function ambientSeed(): number {
 /** "Press F" hint shown while the flashlight is off and waits for the recovery press. */
 function createFlashlightHint(parent: HTMLElement): HTMLElement {
   const el = document.createElement('div');
-  el.textContent = 'Flashlight out \u2014 press F to tap it';
+  el.textContent = t('hosp.flashlightOut');
   el.style.cssText =
     'position:fixed;left:50%;bottom:12%;transform:translateX(-50%);padding:6px 14px;background:rgba(10,14,16,0.7);' +
     'color:#bcd0d6;font:14px sans-serif;border-radius:4px;pointer-events:none;opacity:0;transition:opacity 0.2s;z-index:5;';

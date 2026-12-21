@@ -1,4 +1,6 @@
 import type { Floor } from './elevator/ElevatorVote';
+import { t } from '../i18n/I18n';
+import { areaLabel } from '../i18n/labels';
 
 export interface HospitalHudView {
   roundNumber: number;
@@ -31,6 +33,7 @@ export class HospitalHud {
   private readonly barFill = document.createElement('div');
   private readonly floor1 = document.createElement('div');
   private readonly floor2 = document.createElement('div');
+  private readonly voteTitle = document.createElement('div');
 
   constructor(parent: HTMLElement) {
     this.root.dataset.hud = 'hospital';
@@ -48,10 +51,8 @@ export class HospitalHud {
     this.bar.style.cssText = 'height:6px;background:#2c3236;border-radius:3px;overflow:hidden;';
     this.barFill.style.cssText = 'height:100%;width:100%;background:#8aa5ad;';
     this.bar.appendChild(this.barFill);
-    const title = document.createElement('div');
-    title.textContent = 'Elevator decision';
-    title.style.cssText = 'font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#8aa5ad;';
-    this.vote.append(title, row, this.bar);
+    this.voteTitle.style.cssText = 'font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:#8aa5ad;';
+    this.vote.append(this.voteTitle, row, this.bar);
 
     this.root.append(this.status, this.prompt, this.vote, this.result);
     parent.appendChild(this.root);
@@ -63,7 +64,8 @@ export class HospitalHud {
 
   update(view: HospitalHudView): void {
     const hearts = '\u2665'.repeat(Math.max(0, view.lives));
-    this.status.textContent = `Round ${view.roundNumber} \u00b7 ${view.progress}/${view.totalRounds} correct \u00b7 ${hearts}${view.areaName ? ` \u00b7 ${view.areaName}` : ''}`;
+    const status = t('hosp.status', { round: view.roundNumber, progress: view.progress, total: view.totalRounds, hearts });
+    this.status.textContent = view.areaName ? `${status} \u00b7 ${areaLabel(view.areaName)}` : status;
 
     this.prompt.style.display = view.prompt ? '' : 'none';
     if (view.prompt) this.prompt.textContent = view.prompt;
@@ -71,8 +73,9 @@ export class HospitalHud {
     const v = view.vote;
     this.vote.style.display = v?.open ? '' : 'none';
     if (v?.open) {
-      this.paintFloor(this.floor1, 1, 'anomaly found', v.floor1, v.mine === 1);
-      this.paintFloor(this.floor2, 2, 'no anomaly', v.floor2, v.mine === 2);
+      this.voteTitle.textContent = t('hosp.voteTitle');
+      this.paintFloor(this.floor1, 1, t('hosp.floor1'), v.floor1, v.mine === 1);
+      this.paintFloor(this.floor2, 2, t('hosp.floor2'), v.floor2, v.mine === 2);
       this.barFill.style.width = v.secondsLeft === null ? '100%' : `${Math.max(0, Math.min(1, v.secondsLeft / 15)) * 100}%`;
       this.barFill.style.background = v.secondsLeft !== null && v.secondsLeft <= 3 ? '#a8423a' : '#8aa5ad';
     }
@@ -87,7 +90,7 @@ export class HospitalHud {
       }));
       if (r.countdown !== null) {
         const c = document.createElement('div');
-        c.textContent = `Next round in ${Math.ceil(r.countdown)}`;
+        c.textContent = t('hosp.nextRound', { seconds: Math.ceil(r.countdown) });
         c.style.cssText = 'font-size:14px;color:#8aa5ad;margin-top:8px;';
         this.result.appendChild(c);
       }

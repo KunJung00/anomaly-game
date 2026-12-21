@@ -335,7 +335,7 @@ Never explain the story directly.
 
 ## 12. Implementation status (Phases 2 to 7)
 
-Run it with `npm run dev` and open `?map=hospital`. Useful extras: `&markers=1` (draw the elevator and spawn markers),
+Run it with `npm run dev` and choose MAP_002 on the Play or Multiplayer screen (or open `?map=hospital`). The menu, HUD, intro, room names and anomaly names are in English and Thai. Useful extras: `&markers=1` (draw the elevator and spawn markers),
 `&seed=N` (rules seed), `&ghostSeed=N` (ghost events), `&test=1` (exposes `window.__hospital` for scripted checks).
 Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vote, Enter restart after a finished session.
 

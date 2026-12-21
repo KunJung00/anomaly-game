@@ -12,6 +12,7 @@ import { pickElevator } from './elevator/ElevatorSpawn';
 import { ElevatorVote, hauntTargets } from './elevator/ElevatorVote';
 import type { Floor } from './elevator/ElevatorVote';
 import { HospitalHud } from './HospitalHud';
+import { t } from '../i18n/I18n';
 import type { HospitalHudView } from './HospitalHud';
 
 /** Seconds the result stays on screen before the next round starts (LEVEL_DESIGN_MAP_002.md 5.4). */
@@ -47,7 +48,7 @@ export class HospitalGame {
   private readonly hauntRng: Rng;
   private phase: Phase = 'exploring';
   private vote: ElevatorVote | null = null;
-  private resultLines: string[] = [];
+  private lastResult: { feedback: Feedback; tie: boolean } | null = null;
   private countdown = 0;
   private closeRequested = false;
 
@@ -91,11 +92,11 @@ export class HospitalGame {
       const inside = elevator.isInside(plan.x, plan.y);
       const near = elevator.isNearDoor(plan.x, plan.y);
       if (!inside && near && elevator.door.state === 'closed' && input.wasPressed('interact')) elevator.openDoors();
-      if (!inside && near && elevator.door.state === 'closed') prompt = 'E \u2014 open the elevator';
+      if (!inside && near && elevator.door.state === 'closed') prompt = t('hosp.openElevator');
       if (inside && this.vote) {
         if (input.wasPressed('decideAnomaly')) this.castVote(1);
         else if (input.wasPressed('decideNormal')) this.castVote(2);
-        if (this.vote.voteOf(LOCAL_PLAYER) === null) prompt = '1 \u2014 anomaly found      2 \u2014 no anomaly';
+        if (this.vote.voteOf(LOCAL_PLAYER) === null) prompt = t('hosp.votePrompt');
       }
       const outcome = this.vote?.update(dt) ?? null;
       if (outcome && this.vote) this.finishVote(outcome);
@@ -130,7 +131,7 @@ export class HospitalGame {
     const state = this.rounds.publicState;
     this.phase = 'exploring';
     this.vote = new ElevatorVote([LOCAL_PLAYER]);
-    this.resultLines = [];
+    this.lastResult = null;
     this.closeRequested = false;
     this.map.elevator.setActive(pickElevator(this.rules.seed, state.roundNumber));
     this.hooks.teleportPlayerToSpawn();
@@ -141,7 +142,7 @@ export class HospitalGame {
     const feedback = this.rounds.submitDecision(outcome.decision);
     this.vote = null;
     if (!feedback) return;
-    this.resultLines = this.describe(feedback, outcome.tie);
+    this.lastResult = { feedback, tie: outcome.tie };
     this.countdown = RESULT_COUNTDOWN_SECONDS;
     this.closeRequested = true;
     for (const id of hauntTargets(outcome, feedback.hadAnomaly, () => this.hauntRng.next())) this.hooks.haunt?.(id);
@@ -149,10 +150,10 @@ export class HospitalGame {
   }
 
   private describe(f: Feedback, tie: boolean): string[] {
-    const lines = [f.correct ? 'Correct.' : 'Wrong.', f.hadAnomaly ? 'There was an anomaly.' : 'There was no anomaly.'];
-    if (tie) lines.push('The vote was a tie, so it was recorded as: anomaly found.');
-    if (f.sessionResult === 'won') lines.push('You found every anomaly. Press Enter to play again.');
-    else if (f.sessionResult === 'lost') lines.push('No lives left. Press Enter to try again.');
+    const lines = [t(f.correct ? 'hosp.correct' : 'hosp.wrong'), t(f.hadAnomaly ? 'hosp.hadAnomaly' : 'hosp.noAnomaly')];
+    if (tie) lines.push(t('hosp.tie'));
+    if (f.sessionResult === 'won') lines.push(t('hosp.wonAgain'));
+    else if (f.sessionResult === 'lost') lines.push(t('hosp.lostAgain'));
     return lines;
   }
 
@@ -170,7 +171,7 @@ export class HospitalGame {
       vote: v && this.map.elevator.isInside(plan.x, plan.y)
         ? { open: true, secondsLeft: v.remaining, total: 1, floor1: tally?.floor1 ?? 0, floor2: tally?.floor2 ?? 0, mine: v.voteOf(LOCAL_PLAYER) }
         : null,
-      result: this.phase === 'exploring' ? null : { lines: this.resultLines, countdown: this.phase === 'result' ? this.countdown : null },
+      result: this.phase === 'exploring' ? null : { lines: this.lastResult ? this.describe(this.lastResult.feedback, this.lastResult.tie) : [], countdown: this.phase === 'result' ? this.countdown : null },
     };
   }
 }

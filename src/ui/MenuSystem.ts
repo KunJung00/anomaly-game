@@ -1,6 +1,8 @@
 import type { RoomClient } from '../multiplayer/RoomClient';
 import type { KeyValueStorage, Settings, SettingsStore } from './Settings';
-import { INTRO_PAGES, introSeen, markIntroSeen } from './Intro';
+import { introPages, introSeen, markIntroSeen } from './Intro';
+import type { ReopenScreen } from './MapSelect';
+import type { MapId } from '../multiplayer/messages/Messages';
 import { SETTING_LIMITS } from './Settings';
 import { LANGUAGES, sanitizeLanguage, t } from '../i18n/I18n';
 import { CHARACTERS } from '../player/CharacterCatalog';
@@ -9,6 +11,10 @@ import { characterName } from '../i18n/labels';
 export type Screen = 'main' | 'play' | 'multiplayer' | 'settings' | 'credits' | 'pause' | 'intro' | 'none';
 
 export interface MenuActions {
+  /** The map this page has loaded. */
+  readonly map: MapId;
+  /** Load another map and come back to `screen`. */
+  selectMap(map: MapId, screen: ReopenScreen): void;
   /** Start a new singleplayer game (called from a click, so the mouse can be captured). */
   startGame(): void;
   resumeGame(): void;
@@ -101,7 +107,8 @@ export class MenuSystem {
         break;
     }
     this.layer.appendChild(panel);
-    panel.querySelector<HTMLButtonElement>('button:not([disabled])')?.focus({ preventScroll: true });
+    // Not the other map's button: its focus outline would look like it is the chosen one.
+    panel.querySelector<HTMLButtonElement>('button:not([disabled]):not([aria-pressed="false"])')?.focus({ preventScroll: true });
   }
 
   dispose(): void {
@@ -125,7 +132,7 @@ export class MenuSystem {
 
   private buildMain(panel: HTMLElement): void {
     const logo = el('div', 'menu-logo');
-    logo.append(el('div', 'logo-main', 'ANOMALY'), el('div', 'logo-sub', t('menu.logoSub')));
+    logo.append(el('div', 'logo-main', 'ANOMALY'), el('div', 'logo-sub', t(this.actions.map === 'MAP_002' ? 'menu.logoSubHospital' : 'menu.logoSub')));
     panel.append(logo);
     this.roomStatus(panel);
     panel.append(
@@ -172,17 +179,31 @@ export class MenuSystem {
     this.title(panel, t('play.title'));
     panel.appendChild(el('div', 'menu-label', t('play.mode')));
     panel.appendChild(this.button(t('play.singleplayer'), () => {}, 'selected'));
-    panel.appendChild(el('div', 'menu-label', t('play.map')));
-    panel.appendChild(this.button(t('play.map001'), () => {}, 'selected'));
-    panel.appendChild(el('div', 'menu-note', t('play.oneMap')));
+    this.mapSelect(panel, 'play');
     this.characterSelect(panel);
     panel.appendChild(this.button(t('play.start'), () => this.startFromPlay(), 'primary'));
     this.back(panel, 'main');
   }
 
+  /** Map picker (Play and Multiplayer screens). Locked while in a room: a reload would drop the connection. */
+  private mapSelect(panel: HTMLElement, screen: ReopenScreen): void {
+    panel.appendChild(el('div', 'menu-label', t('play.map')));
+    const stage = this.rooms?.state.stage ?? 'none';
+    for (const [map, key] of [['MAP_001', 'play.map001'], ['MAP_002', 'play.map002']] as const) {
+      const current = map === this.actions.map;
+      const b = this.button(current ? `\u2713 ${t(key)}` : t(key), () => {
+        if (!current) this.actions.selectMap(map, screen);
+      }, current ? 'selected' : '');
+      b.setAttribute('aria-pressed', String(current));
+      b.disabled = !current && stage !== 'none';
+      panel.appendChild(b);
+    }
+    panel.appendChild(el('div', 'menu-note', t('play.mapSwitchNote')));
+  }
+
   /** "Start Game": the first time on this device the intro (story and how to play) comes first. */
   private startFromPlay(): void {
-    if (introSeen(this.storage)) this.actions.startGame();
+    if (introSeen(this.storage, this.actions.map)) this.actions.startGame();
     else this.openIntro(false);
   }
 
@@ -193,18 +214,19 @@ export class MenuSystem {
   }
 
   private finishIntro(): void {
-    markIntroSeen(this.storage);
+    markIntroSeen(this.storage, this.actions.map);
     if (this.introReplay) this.show('main');
     else this.actions.startGame();
   }
 
   private buildIntro(panel: HTMLElement): void {
-    const page = INTRO_PAGES[this.introPage];
-    const last = this.introPage === INTRO_PAGES.length - 1;
+    const pages = introPages(this.actions.map);
+    const page = pages[this.introPage];
+    const last = this.introPage === pages.length - 1;
     this.title(panel, t(page.title));
     for (const line of page.lines) panel.appendChild(el('p', 'intro-line', t(line)));
     if (this.introPage === 0) panel.appendChild(el('p', 'intro-warning', t('intro.warning')));
-    panel.appendChild(el('div', 'menu-note intro-page', t('intro.page', { current: this.introPage + 1, total: INTRO_PAGES.length })));
+    panel.appendChild(el('div', 'menu-note intro-page', t('intro.page', { current: this.introPage + 1, total: pages.length })));
     if (last) {
       panel.appendChild(this.button(t(this.introReplay ? 'intro.close' : 'intro.start'), () => this.finishIntro(), 'primary'));
     } else {
@@ -253,6 +275,7 @@ export class MenuSystem {
     const busy = st.stage === 'joining';
     if (st.error) panel.appendChild(el('div', 'menu-status offline', st.error));
     this.roomStatus(panel);
+    this.mapSelect(panel, 'multiplayer');
     panel.appendChild(el('div', 'menu-label', t('mp.yourName')));
     const name = el('input', 'menu-input');
     name.type = 'text';

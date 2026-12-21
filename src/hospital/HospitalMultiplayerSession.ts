@@ -3,6 +3,8 @@ import type { RemoteView } from '../multiplayer/MultiplayerSession';
 import type { ClientPayload, GhostEventMessage, LobbyPlayer, ServerMessage } from '../multiplayer/messages/Messages';
 import type { Floor } from './elevator/ElevatorVote';
 import type { HospitalHudView } from './HospitalHud';
+import { t } from '../i18n/I18n';
+import { anomalyName } from '../i18n/labels';
 
 /** What the session needs from the anomaly system (the real AnomalyManager fits). */
 export interface HospitalAnomalyApplier {
@@ -215,21 +217,22 @@ export class HospitalMultiplayerSession {
     const inside = this.hooks.insideCab();
     let prompt: string | null = null;
     if (this.phase === 'exploring') {
-      if (!inside && this.hooks.nearDoor() && this.hooks.doorState() === 'closed') prompt = 'E \u2014 open the elevator';
-      else if (inside && this.myFloor === null) prompt = '1 \u2014 anomaly found      2 \u2014 no anomaly';
+      if (!inside && this.hooks.nearDoor() && this.hooks.doorState() === 'closed') prompt = t('hosp.openElevator');
+      else if (inside && this.myFloor === null) prompt = t('hosp.votePrompt');
     }
     const f = this.feedback;
     const lines: string[] = [];
     if (f) {
-      lines.push(f.correct ? 'Correct.' : 'Wrong.');
-      lines.push(f.anomalyId !== null || f.anomalyName ? `There was an anomaly: ${f.anomalyName ?? 'unknown'}.` : 'There was no anomaly.');
-      if (f.tie) lines.push('The vote was a tie, so it was recorded as: anomaly found.');
-      if (f.voters > 0) lines.push(`${f.correctVotes} of ${f.voters} votes matched the map.`);
-      if (this.result === 'won') lines.push('You found every anomaly. Press Enter to leave.');
-      else if (this.result === 'lost') lines.push('No lives left. Press Enter to leave.');
-      else if (this.result === 'abandoned') lines.push('The game ended: too few players. Press Enter to leave.');
+      lines.push(t(f.correct ? 'hosp.correct' : 'hosp.wrong'));
+      const name = anomalyName(f.anomalyId) ?? f.anomalyName ?? t('hud.unknown');
+      lines.push(f.anomalyId !== null || f.anomalyName ? t('hosp.hadAnomalyNamed', { name }) : t('hosp.noAnomaly'));
+      if (f.tie) lines.push(t('hosp.tie'));
+      if (f.voters > 0) lines.push(t('hosp.votesMatched', { correct: f.correctVotes, total: f.voters }));
+      if (this.result === 'won') lines.push(t('hosp.wonLeave'));
+      else if (this.result === 'lost') lines.push(t('hosp.lostLeave'));
+      else if (this.result === 'abandoned') lines.push(t('hosp.abandoned'));
     } else if (this.result === 'abandoned') {
-      lines.push('The game ended: too few players. Press Enter to leave.');
+      lines.push(t('hosp.abandoned'));
     }
     return {
       roundNumber: this.roundNumber,

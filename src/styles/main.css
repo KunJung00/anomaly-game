@@ -182,6 +182,7 @@ body {
 .menu-button.primary { background: #2f5a43; border-color: #7fae8c; font-weight: 700; }
 .menu-button.secondary { background: transparent; }
 .menu-button.selected { border-color: #7fae8c; cursor: default; }
+.menu-button[aria-pressed="true"] { background: #2f5a43; font-weight: 700; }
 .menu-button[disabled] { opacity: 0.4; cursor: not-allowed; }
 .menu-row { display: grid; grid-template-columns: 1fr 140px 50px; align-items: center; gap: 10px; font-size: 14px; }
 .menu-row .menu-select { grid-column: 2 / 4; }
