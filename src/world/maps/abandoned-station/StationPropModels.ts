@@ -5,7 +5,8 @@ import { PROP_TYPES } from '../../props/PropTypes';
 import type { PropTypeId } from '../../props/PropTypes';
 
 /**
- * Imported models for some MAP_001 prop types (Elbolilloduro's "Metro" PSX pack, see ASSET_REGISTER.md).
+ * Models for some MAP_001 prop types: Elbolilloduro's "Metro" PSX pack, and the platform figure made by
+ * tools/characters/sculpt (see ASSET_REGISTER.md).
  * They replace the look only: placement, collider, target id and anomaly behaviour stay as in StationProps.
  * A targetable prop keeps its body mesh and geometry (anomaly checks compare it); the body is hidden and the
  * model drawn next to it in the same group. Until a model has loaded, or when it fails, the old body shows.
@@ -14,13 +15,16 @@ import type { PropTypeId } from '../../props/PropTypes';
  */
 export interface StationModelDef {
   readonly file: string;
-  /** footprint: uniform scale fitting the prop's width and depth; box: scaled on each axis to the prop's size. */
-  readonly fit: 'footprint' | 'box';
+  /** footprint: uniform scale fitting the prop's width and depth; box: scaled on each axis to the prop's size; height: uniform scale to the prop's height. */
+  readonly fit: 'footprint' | 'box' | 'height';
+  /** Drawn in its own colours, without the tint that ages the imported pack. */
+  readonly ownColours?: boolean;
 }
 
 export const STATION_MODELS: Readonly<Partial<Record<PropTypeId, StationModelDef>>> = {
   bench: { file: 'bench.glb', fit: 'footprint' },
   trashBin: { file: 'trash_bin.glb', fit: 'box' },
+  humanFigure: { file: 'human_figure.glb', fit: 'height', ownColours: true },
 };
 
 export function hasStationModel(type: PropTypeId): boolean {
@@ -31,7 +35,7 @@ export function hasStationModel(type: PropTypeId): boolean {
 export function stationModelScale(type: PropTypeId, size: { x: number; y: number; z: number }): Vector3 {
   const s = PROP_TYPES[type].size;
   if (STATION_MODELS[type]?.fit === 'box') return new Vector3(s.w / size.x, s.h / size.y, s.d / size.z);
-  const k = Math.min(s.w / size.x, s.d / size.z);
+  const k = STATION_MODELS[type]?.fit === 'height' ? s.h / size.y : Math.min(s.w / size.x, s.d / size.z);
   return new Vector3(k, k, k);
 }
 
@@ -99,7 +103,8 @@ export class StationPropModels {
     this.root.removeFromParent();
     this.geometries.forEach((g) => g.dispose());
     for (const m of this.materials) {
-      (m as MeshStandardMaterial).map?.dispose();
+      const { map, normalMap, roughnessMap, metalnessMap } = m as MeshStandardMaterial;
+      for (const t of new Set([map, normalMap, roughnessMap, metalnessMap])) t?.dispose();
       m.dispose();
     }
   }
@@ -110,7 +115,7 @@ export class StationPropModels {
       if ((o as Mesh).isMesh) {
         const mesh = o as Mesh;
         const material = mesh.material as MeshStandardMaterial;
-        material.color.copy(TINT);
+        if (!STATION_MODELS[type]?.ownColours) material.color.copy(TINT);
         parts.push({ geometry: mesh.geometry, material });
       }
     });
@@ -140,6 +145,8 @@ export class StationPropModels {
         const mesh = new Mesh(part.geometry, part.material);
         mesh.name = `${group.name}_model`;
         mesh.scale.copy(scale);
+        mesh.castShadow = body.castShadow;
+        mesh.receiveShadow = body.receiveShadow;
         group.add(mesh);
       }
     }

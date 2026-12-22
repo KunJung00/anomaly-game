@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_SOUNDS } from '../../src/ambient/AmbientSounds';
 import { HOSPITAL_AMBIENCE } from '../../src/audio/HospitalAudio';
@@ -74,11 +74,30 @@ describe('imported prop models', () => {
       const want = PROP_TYPES[type].size;
       if (def.fit === 'box') {
         expect([size.x * s.x, size.y * s.y, size.z * s.z]).toEqual([want.w, want.h, want.d].map((v) => expect.closeTo(v, 6)));
+      } else if (def.fit === 'height') {
+        expect(size.y * s.y).toBeCloseTo(want.h, 6);
+        expect([s.x, s.z]).toEqual([s.y, s.y]);
       } else {
         expect(size.x * s.x).toBeLessThanOrEqual(want.w + 1e-9);
         expect(size.z * s.z).toBeLessThanOrEqual(want.d + 1e-9);
       }
     }
+  });
+
+  it('the platform figure stands on the floor and fits its collider', () => {
+    const buf = readFileSync('public/assets/models/station/human_figure.glb');
+    const json = JSON.parse(buf.toString('utf8', 20, 20 + buf.readUInt32LE(12))) as {
+      meshes: { primitives: { attributes: { POSITION: number } }[] }[];
+      accessors: { min?: number[]; max?: number[] }[];
+    };
+    const boxes = json.meshes.flatMap((m) => m.primitives).map((p) => json.accessors[p.attributes.POSITION]!);
+    const lo = [0, 1, 2].map((a) => Math.min(...boxes.map((b) => b.min![a]!)));
+    const hi = [0, 1, 2].map((a) => Math.max(...boxes.map((b) => b.max![a]!)));
+    const want = PROP_TYPES.humanFigure.size;
+    const k = want.h / (hi[1]! - lo[1]!);
+    expect(Math.abs(lo[1]!)).toBeLessThan(0.01);
+    expect((hi[0]! - lo[0]!) * k).toBeLessThan(want.w + 0.06);
+    expect((hi[2]! - lo[2]!) * k).toBeLessThan(want.d + 0.06);
   });
 
   it('models are credited', () => {

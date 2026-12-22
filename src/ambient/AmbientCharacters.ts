@@ -1,7 +1,7 @@
 /**
- * The ambient characters (6 ghosts, 6 normal NPCs). The models are procedural low-poly GLB files made by
- * `tools/characters/ambient_specs.js` (same skeleton as the playable characters) and shipped from
- * `public/characters/ambient/`. This list must match the files; a test checks both.
+ * The ambient characters (6 ghosts, 6 normal NPCs), shipped from `public/characters/ambient/`. The ghosts are low-poly
+ * GLB files made by `tools/characters/ambient_specs.js`, the NPCs detailed ones made by `tools/characters/sculpt`;
+ * all have the skeleton of the playable characters. This list must match the files; a test checks both.
  */
 export type AmbientCharacterKind = 'ghost' | 'npc';
 

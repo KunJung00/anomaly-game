@@ -150,32 +150,32 @@ Rendered by `src/audio/hospital/HospitalSounds.ts` and played by `src/audio/Hosp
 
 Echo: three impulses made by code (`HospitalAcoustics.ts`): corridor 2.8 s, room 0.6 s, cold rooms (Morgue, Autopsy Room, Cold Storage) 2.0 s. They apply to the sounds of this table only, never to `HEV_` sounds.
 
-Other props added for anomalies: floor overlay (transparent until AN006), extra platform pillar (hidden), human-like figure (**Placeholder** box model, hidden), exit gate panels, open/warped/running body variants (turnstile, cabinet, track, sink), mirror painted "reflection" (**Placeholder**, not a real reflection).
+Other props added for anomalies: floor overlay (transparent until AN006), extra platform pillar (hidden), human-like figure (sculpted model, hidden; see "Detailed MAP_001 people"), exit gate panels, open/warped/running body variants (turnstile, cabinet, track, sink), mirror painted "reflection" (**Placeholder**, not a real reflection).
 
 
-## Player characters (procedural low-poly, generated in code)
+## Player characters (detailed, generated in code)
 
-Source: concept sheet `docs/character_concepts.png`. Generator: `tools/characters/` (`generator.js`, `specs.js`, `export.py`, `verify.py`). Output: `assets/characters/*.glb`; the game loads the copies in `public/characters/`. In use: the player picks one on the Play or Multiplayer screen (`src/player/CharacterCatalog.ts`).
-Status: PROCEDURAL placeholder-quality models built from primitives, not hand-sculpted and not imported. Blockier and simpler than the painted concept.
+Source: concept sheet `docs/character_concepts.png` (01-06) and the separate turnaround of 07. Generator: `tools/characters/sculpt/players.js` (see the README there). Output: `assets/characters/*.glb`; the game loads the identical copies in `public/characters/`. In use: the player picks one on the Play or Multiplayer screen (`src/player/CharacterCatalog.ts`). A file is downloaded only when somebody in the game uses that character.
+Status: **Procedural final (v1)**. Not imported and not hand-sculpted.
 
-| ID | File | Status |
-|----|------|--------|
-| 01 | 01_the_wanderer.glb | procedural, verified |
-| 02 | 02_the_commuter.glb | procedural, verified |
-| 03 | 03_the_technician.glb | procedural, verified |
-| 04 | 04_the_student.glb | procedural, verified |
-| 05 | 05_the_night_guard.glb | procedural, verified |
-| 06 | 06_the_stranger.glb | procedural, verified |
-| 07 | 07_hoodie_visor.glb | procedural, verified (from the separate 4-view turnaround reference) |
+| ID | Look | File |
+|----|------|------|
+| 01 | Charcoal hoodie, fingerless gloves, brown cargo trousers, boots, leather satchel on a strap | 01_the_wanderer.glb |
+| 02 | Black bob, belted beige trench coat, dark trousers, fingerless gloves, shoulder bag | 02_the_commuter.glb |
+| 03 | Round glasses, navy work jacket with reflective bands and a sage hood, badge, tool belt with pouches | 03_the_technician.glb |
+| 04 | Ponytail, red zip hoodie, pleated skirt over opaque tights, canvas trainers, backpack | 04_the_student.glb |
+| 05 | Cap and jacket marked SECURITY, blue shirt and tie, gloves, belt, torch in the right hand | 05_the_night_guard.glb |
+| 06 | Long dark hair, olive field jacket with a hood over a black top, cargo trousers, satchel | 06_the_stranger.glb |
+| 07 | Brown hair, visor, navy hoodie, baggy cargo jeans | 07_hoodie_visor.glb |
 
-Common: ~1.8 m, feet at y=0, faces +Z, A-pose, 22-bone Mixamo-style skeleton, rigid skinning, 6 skinned meshes, 1 PBR material (roughness 0.85, metalness 0), 1024x1024 palette texture (flat colour swatches, not painted), clips Idle/Walk/Run/Turn (procedural). ~1.1-1.3k triangles each.
+Common: about 1.8 m, feet at y=0, faces +Z, A-pose, 22-bone Mixamo-style skeleton, smooth skinning, clips Idle/Walk/Run/Turn. About 64-77k triangles and 3-3.6 MB each; colour and normal map 2048 px, roughness/metalness 1024 px (WebP). `tests/unit/characters.test.ts` checks this.
 
-Update: characters 01-06 restyled to match 07's proportions and simplicity (fuller torso, looser trousers, simple blocky hands and feet, flat colours). 01 follows the corrected simple charcoal-hoodie outfit. 07 = first version restored. All still procedural; all seven can be chosen in the game. Verified: 1.81-1.83 m, feet at y=0, +Z front, 22 bones, Idle/Walk/Run/Turn, 1.0-1.3k triangles.
-
-Runtime copies of the GLBs are in `public/characters/` (shipped with the build, about 2 MB in total). Regenerate with `python3 tools/characters/export.py <id>` and copy to `public/characters/`.
+Differences from the concept sheet: 01 follows the later, simpler hoodie outfit (no open jacket); 04 has a longer skirt and tights. The low-poly versions can still be made with the old tool (`specs.js`, `export.py`), but exporting them overwrites the detailed files.
 
 
-## Ambient characters (6 ghosts, 6 normal NPCs; procedural low-poly)
+## Ambient characters (6 ghosts, 6 normal NPCs)
+
+**The six NPCs are detailed sculpted models** (see "Detailed MAP_001 people" below). The paragraph and the ghost rows that follow describe the low-poly generator, which now applies to the six ghosts only; the NPC entries in `ambient_specs.js` are kept for reference. Do not export N01-N06 with the old tool: it would overwrite the detailed files.
 
 Generator: `tools/characters/ambient_specs.js` (outfits, same skeleton and rules as the player characters; `generator.js` got optional extra clips and a `scale` field). Output: `assets/characters/<file>.glb`, runtime copies in `public/characters/ambient/` (about 2.5 MB for all 12, about 270-300 KB each). Catalog in code: `src/ambient/AmbientCharacters.ts` (a test checks it against the files). Loader and pool: `src/ambient/AmbientCharacterModel.ts`. Contact sheet for checking: `tools/characters/ambient_sheet.html`.
 Status: PROCEDURAL placeholder-quality models, not hand-sculpted. Same standard as the player characters: about 1.8 m (GHOST-04 about 1.25 m), feet at y=0, faces +Z, 22 bones, rigid skinning, one 1024 palette texture, 1.0-1.2k triangles. Always present: Idle, Walk, Run, Turn.
@@ -195,6 +195,22 @@ Status: PROCEDURAL placeholder-quality models, not hand-sculpted. Same standard 
 | NPC-05 | Ticket Buyer | npc_05_ticket_buyer | UseMachine, LookAtMap, LookAround |
 | NPC-06 | Passing Commuter | npc_06_passing_commuter | (none) |
 
-Not included yet: props that go with the NPC events (mop and bucket for NE-04, the "wet floor" sign, a train). Ghosts fade by material opacity at runtime (`setOpacity`); the `Disappear` clip is only the slump. No physics body and no collider: characters are visual only.
+### Detailed MAP_001 people (NPC-01 to NPC-06 and the platform figure)
+
+Generator: `tools/characters/sculpt/` (see its README). Status: **Procedural final (v1)**. Same 22 bones and clips as before, smooth skinning, about 53-63k triangles, about 3 MB each: colour and normal map 2048 px, roughness/metalness 1024 px (WebP). Roles and main colours are those of the low-poly versions.
+
+| ID | Look | File |
+|---|---|---|
+| NPC-01 | Teal zip jacket, jeans, white trainers, orange backpack; a phone appears in the hand during PhoneCall | npc_01_waiting_passenger.glb |
+| NPC-02 | Navy uniform with reflective bands, peaked cap, badge, belt with radio and torch | npc_02_security_patrol.glb |
+| NPC-03 | Older man, tweed cap, glasses, moustache, brown overcoat; the newspaper is folded in the hand and opens in SitRead | npc_03_newspaper_reader.glb |
+| NPC-04 | Orange coverall with reflective bands, yellow rubber gloves, cap | npc_04_station_cleaner.glb |
+| NPC-05 | Mustard belted coat, red scarf, ponytail, shoulder bag, boots | npc_05_ticket_buyer.glb |
+| NPC-06 | Grey suit, striped tie, leather briefcase | npc_06_passing_commuter.glb |
+| STATION_FIGURE_PLATFORM_01 (AN021) | Wet dark clothes, pale head with hollows for eyes and no mouth; no skeleton, never moves | assets/models/station/human_figure.glb |
+
+All ambient characters load in the background when the station starts (`preloadAmbientCharacters`), so nobody pops up late. The figure is a station model (`StationPropModels`, fit `height`, no tint); the box figure shows until it has loaded. The arm pose of the PhoneCall clip was corrected so that the hand reaches the ear.
+
+Not included yet: detailed props that go with the NPC events (NE-04 uses plain mop, bucket and "wet floor" sign shapes; there is no train). Ghosts fade by material opacity at runtime (`setOpacity`); the `Disappear` clip is only the slump. No physics body and no collider: characters are visual only.
 Rebuild: the repo's `export.py` expects Linux Chrome; on macOS run `tools/characters/build.html?id=G01` (ids G01-G06, N01-N06) in any browser with the dev server and save `window.__glb`, or use a small Playwright script.
 

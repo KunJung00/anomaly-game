@@ -1,5 +1,5 @@
 import { AnimationMixer, Group, LoopOnce, LoopRepeat } from 'three';
-import type { AnimationAction, AnimationClip, Material, Mesh, Object3D } from 'three';
+import type { AnimationAction, AnimationClip, Material, Mesh, MeshStandardMaterial, Object3D, Texture } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ambientCharacter, ambientCharacterUrl } from './AmbientCharacters';
@@ -21,6 +21,26 @@ function load(id: string): Promise<Loaded> {
     p.catch(() => cache.delete(id));
   }
   return p;
+}
+
+/**
+ * Load characters before their first event, one after another. The NPC files are a few MB each: loaded only when an
+ * event starts, a person would pop up in the middle of a room. `upload` sends a texture to the GPU, to avoid a hitch.
+ */
+export async function preloadAmbientCharacters(ids: readonly string[], upload: (texture: Texture) => void): Promise<void> {
+  for (const id of ids) {
+    try {
+      const { scene } = await load(id);
+      const textures = new Set<Texture>();
+      scene.traverse((o) => {
+        const m = (o as Mesh).material as MeshStandardMaterial | undefined;
+        for (const t of [m?.map, m?.normalMap, m?.roughnessMap, m?.metalnessMap]) if (t) textures.add(t);
+      });
+      textures.forEach(upload);
+    } catch {
+      /* the event tries again when it starts */
+    }
+  }
 }
 
 export interface PlayOptions {

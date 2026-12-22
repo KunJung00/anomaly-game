@@ -152,7 +152,7 @@ export const PROP_TYPES: Readonly<Record<PropTypeId, PropType>> = {
   },
   humanFigure: {
     assetId: 'PROP_HUMAN_FIGURE', name: 'Human-like figure', category: 'decor', size: { w: 0.55, h: 1.75, d: 0.35 },
-    collision: true, targetable: true, anomalyTags: ['entity'], status: 'placeholder',
+    collision: true, targetable: true, anomalyTags: ['entity'], status: 'procedural', // the look is a model, see StationPropModels
     build: () => new Parts()
       .box(0.14, 0.85, 0.16, -0.1, 0.425, 0, 0x16181a).box(0.14, 0.85, 0.16, 0.1, 0.425, 0, 0x16181a)
       .box(0.42, 0.6, 0.22, 0, 1.15, 0, 0x1c2020)

@@ -193,7 +193,7 @@ Static validation: `AnomalyValidator.ts`; tests in `tests/unit/`.
 - Category: entity; tags: figure
 - Description: A motionless figure stands on the platform.
 - Normal state: No figure.
-- Anomaly state: A motionless dark figure stands on the platform at (16.2, -9.5) facing south (placeholder model).
+- Anomaly state: A motionless dark figure stands on the platform at (16.2, -9.5) facing south.
 - Visibility: line-of-sight; conflict group: platform-entity; multiplayer: yes; required tags: entity
 
 ### AN022 — Abnormal Track Layout

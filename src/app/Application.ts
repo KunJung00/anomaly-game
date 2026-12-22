@@ -50,7 +50,8 @@ import { AmbientDirector } from '../ambient/AmbientDirector';
 import { AtmosphereManager } from '../ambient/AtmosphereManager';
 import { NpcManager } from '../ambient/NpcManager';
 import { GhostManager } from '../ambient/GhostManager';
-import { AmbientCharacterModel, AmbientCharacterPool } from '../ambient/AmbientCharacterModel';
+import { AmbientCharacterModel, AmbientCharacterPool, preloadAmbientCharacters } from '../ambient/AmbientCharacterModel';
+import { AMBIENT_CHARACTERS } from '../ambient/AmbientCharacters';
 import { anomalyHints } from '../gameplay/AmbientHints';
 import { ScareDirector } from '../jumpscare/ScareDirector';
 import { ScareOverlay } from '../jumpscare/ScareOverlay';
@@ -315,6 +316,10 @@ export class Application {
       types: ['atmosphere', 'normal_npc', 'ghost'],
     });
     ambientRef = ambient;
+    if (environment instanceof AbandonedStation) {
+      const { webgl } = this.renderer;
+      void preloadAmbientCharacters(AMBIENT_CHARACTERS.map((c) => c.id), (texture) => webgl.initTexture(texture));
+    }
     if (new URLSearchParams(window.location.search).get('test') === '1') {
       (window as unknown as Record<string, unknown>).__ambient = ambient;
       (window as unknown as Record<string, unknown>).__atmosphere = atmosphere;

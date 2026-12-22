@@ -215,7 +215,7 @@ export const ANOMALY_DEFINITIONS: readonly AnomalyDefinition[] = [
     description: "A motionless figure stands on the platform.",
     areaId: "G", targetId: "STATION_FIGURE_PLATFORM_01",
     normalState: "No figure.",
-    anomalyState: "A motionless dark figure stands on the platform at (16.2, -9.5) facing south (placeholder model).",
+    anomalyState: "A motionless dark figure stands on the platform at (16.2, -9.5) facing south.",
     scores: { visibility: 3, subtlety: 2, detectionTime: 2, memoryLoad: 2, ambiguity: 1 },
     spawnWeight: 5, minRound: 4, maxRound: null, visibility: "line-of-sight", duration: null,
     conflictGroup: "platform-entity", multiplayerSupported: true, requiredTags: ["entity"], enabled: true,

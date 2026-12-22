@@ -254,7 +254,7 @@ export function buildCharacter(THREE, BGU, spec) {
 
 // ---------------------------------------------------------------- animation
 
-function buildClips(THREE, bones, extraNames, K = 1) {
+export function buildClips(THREE, bones, extraNames, K = 1) {
   const byName = Object.fromEntries(bones.map((b) => [b.name, b]));
   const rest = Object.fromEntries(bones.map((b) => [b.name, b.position.clone()]));
   const qx = (a) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a);
@@ -478,8 +478,10 @@ function buildClips(THREE, bones, extraNames, K = 1) {
     }),
     PhoneCall: () => make('PhoneCall', 4, 16, (ph) => {
       const a = Math.sin(ph * Math.PI * 2);
-      const rot = { Head: qz(-0.12).multiply(qy(0.1 * a)), Spine1: qx(0.015 * a) };
-      armPose(rot, 'Right', 0.35, 2.35);
+      const rot = { Head: qz(0.08).multiply(qy(0.06 * a)), Spine1: qx(0.015 * a) };
+      // solved so that the palm lies against the right ear
+      rot.RightArm = qx(-0.662).multiply(qy(1.343)).multiply(qz(-0.345));
+      rot.RightForeArm = qx(-2.409).multiply(qy(1.4));
       armPose(rot, 'Left', 0.02, 0.12);
       return { rot };
     }),
