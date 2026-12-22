@@ -14,9 +14,10 @@ import { EventScheduler } from '../ambient/EventScheduler';
 import type { AmbientEvent } from '../ambient/AmbientTypes';
 import { anomalyHints } from '../gameplay/AmbientHints';
 import { HospitalMultiplayerGame } from './HospitalMultiplayerGame';
-import { insideElevatorCab, nearElevatorDoor } from '../hospital/elevator/ElevatorSpawn';
+import { cabHauntSpot, insideElevatorCab, nearElevatorDoor } from '../hospital/elevator/ElevatorSpawn';
 import { GhostScheduler } from '../hospital/ghosts/GhostScheduler';
 import type { GhostEvent } from '../hospital/ghosts/GhostScheduler';
+import { ghostOfAnomaly } from '../world/maps/abandoned-hospital/HospitalAnomalies';
 import { planInsideBuilding, playerSpawnAt } from '../world/maps/abandoned-hospital/HospitalLayout';
 
 /** One socket, as seen by the room server. The Durable Object wraps a real WebSocket in this. */
@@ -35,7 +36,7 @@ export interface RoomServerDeps {
 }
 
 /** A haunted player sees the ghost this long after the new round starts (ms). */
-const HAUNT_DELAY_MS = 4000;
+const HAUNT_DELAY_MS = 2000;
 /** A ghost event starts this long after the server decides it, so every client can start it together (ms). */
 const GHOST_LEAD_MS = 600;
 
@@ -122,7 +123,7 @@ export class RoomServer {
   private readonly announced = new Set<number>();
   // ---- MAP_002 (hospital) ----
   private hospital: HospitalMultiplayerGame | null = null;
-  /** Ghost events for the running hospital game: the server decides, clients play (atmosphere only, never anomalies). */
+  /** Ghost events for the running hospital game: the server decides, clients play (only the ghost that is this round's anomaly, and haunts). */
   private ghosts: GhostScheduler | null = null;
   private ghostRound = -1;
   private lastGhostTick = 0;
@@ -351,6 +352,8 @@ export class RoomServer {
       this.doorOpen = false;
       this.lastVoteSignature = '';
       this.broadcast(h.roundStart());
+      this.hauntQueue = [];
+    } else if (event === 'resolved') {
       for (const playerId of h.takeHaunts()) this.hauntQueue.push({ playerId, dueAt: now + HAUNT_DELAY_MS });
     }
     if (event) this.afterGameChange(now);
@@ -390,14 +393,15 @@ export class RoomServer {
         const pose = this.poses.get(p.id);
         return pose ? [{ id: p.id, x: pose.x, y: -pose.z }] : [];
       });
-    const shared = ghosts.update(dt, { exploring, players });
+    const shared = ghosts.update(dt, { exploring, ghostId: ghostOfAnomaly(h.currentAnomalyId), players });
     if (shared) this.sendGhost(shared, h.roundId, now);
-    if (!exploring) return;
+    if (exploring) return;
+    // Haunts belong to the result screen: in the next round they would look like an anomaly.
     for (const haunt of [...this.hauntQueue]) {
       if (haunt.dueAt > now) continue;
       this.hauntQueue.splice(this.hauntQueue.indexOf(haunt), 1);
       const target = players.find((p) => p.id === haunt.playerId);
-      const event = target ? ghosts.haunt(target) : null;
+      const event = target ? ghosts.haunt(target, cabHauntSpot(h.elevator, target.x, target.y, 0)) : null;
       if (event) this.sendGhost(event, h.roundId, now);
     }
   }

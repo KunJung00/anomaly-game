@@ -47,8 +47,8 @@ function fail<T>(code: 'badState' | 'unauthorized', message: string): GameResult
  * votes wins, a tie or no votes records floor 1 (anomaly found), lives and progress are shared, and the next round starts
  * 10 s after the result. Pure logic: no network and no scene.
  *
- * Ghost events are not part of this class (they never touch rounds or answers). After a tie it only remembers which players
- * are to be haunted; the room server turns that into an individual ghost event for each of them.
+ * A ghost is an anomaly like any other here; the room server schedules its appearances. After a tie this class remembers which
+ * players are to be haunted; the room server turns that into an individual ghost event for each of them.
  */
 export class HospitalMultiplayerGame {
   private readonly rules: GameRules;
@@ -141,7 +141,7 @@ export class HospitalMultiplayerGame {
     return this.rounds.currentAnomalyId;
   }
 
-  /** Players to haunt in the round that has just started. Returns them once. */
+  /** Players to haunt while the result is shown. Returns them once. */
   takeHaunts(): string[] {
     const list = this.pendingHaunts;
     this.pendingHaunts = [];

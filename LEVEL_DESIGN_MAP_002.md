@@ -127,6 +127,7 @@ Keep clear of furniture collision when props are placed.
 - A tie, or no votes at all, records **answer 1 (anomaly found)**.
 - Players whose vote contradicts the true map state are haunted. Only those players see the haunting.
 - Haunting chance on a tie: **10%**.
+- The haunting happens on the result screen, not in the next round, where it would look like an anomaly **[Approved 2026-12-22]**.
 
 ### 5.4 Result and round transition **[Approved]**
 
@@ -195,17 +196,16 @@ Each ghost needs its own silhouette, visibility condition, movement profile, and
 
 Long-distance sightings (The Patient, The Silent Patient, The Lost Child) are visible through light leaking under or around doors **[Approved, O-6]**.
 
-### 6.2 Frequency **[Approved: Medium]**
+### 6.2 Ghosts are anomalies **[Approved 2026-12-22]**
 
-- Gap between ghost events: random 45–75 s.
-- Cooldown per ghost: 30 s.
-- Roughly 1–2 ghost events per round.
+- Each of the ten ghosts is an anomaly (HG01 to HG10), next to the 22 events of section 6.5: 32 in all, with equal chances. A ghost is the anomaly in about one round of five (`GHOST_ANOMALY_WEIGHT` in `HospitalAnomalies.ts`).
+- In such a round only that ghost appears, and it keeps coming back until the round ends: first after 15 to 25 s, then 15 to 25 s after it left.
+- Whoever comes within 10 m of a place it haunts sees it within about 4 s; it always rests at least 10 s between appearances.
+- **No ghost appears in any other round.** Seeing a ghost always means Floor 1.
 
-### 6.3 Rules that always apply **[Approved]**
+### 6.3 Rules that always apply **[Approved, changed 2026-12-22]**
 
-- Ghost events never register as anomalies.
-- Ghost events never change anomaly answers or RoundManager validation.
-- **Ghost or anomaly? [Approved 2026-12-21]** A ghost is a figure that appears and leaves **nothing** behind. An anomaly is an **object** that does something and leaves a **trace that stays** until the round ends. Ghosts therefore never move or wake up objects.
+- **Ghost or event?** A ghost is a figure that appears and leaves **nothing** behind, but it comes back. An event is an **object** that does something and leaves a **trace that stays** until the round ends. Ghosts therefore never move or wake up objects.
 - Shared events (main appearances, shared environment changes) are server-authoritative.
 - Individual details (whispers, perspective visuals, personal impressions) are handled per client.
 
@@ -387,7 +387,7 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 | 2 Environment | Floors, walls with door openings and lintels, ceilings, 30 rooms of props, zone materials, ceiling tubes, a pool of 6 point lights, light leaking out of lit rooms, ajar door leaves | `src/world/maps/abandoned-hospital/` |
 | 3 Flashlight | Hybrid beam (narrow shadow-casting spot plus a wide soft spot), cold light, 12 m range, malfunction logic (random, ghost proximity, scripted), single-press recovery with a quick-tap hand animation | `src/player/Flashlight*.ts` |
 | 4 Ghosts | Ten low-poly models with distinct silhouettes | `src/hospital/ghosts/GhostModels.ts` |
-| 5 Events | Scheduler (45 to 75 s gap, 30 s cooldown per ghost), the behaviours of section 6.1a, atmosphere effects, haunt queue | `src/hospital/ghosts/` |
+| 5 Events | Scheduler (only the ghost of the round, see 6.2), the behaviours of section 6.1a, atmosphere effects, haunt queue | `src/hospital/ghosts/` |
 | 6 Elevator | One elevator at one of four places per round, sliding door, Floor 1 / Floor 2 panel, majority vote, tie rules, result text, 10 s countdown, rounds through the existing RoundManager | `src/hospital/elevator/`, `src/hospital/HospitalGame.ts`, `HospitalElevator.ts` |
 | 7 Testing | About 100 new unit tests for the layout, props, anomalies, vote, ghosts and flashlight, plus scripted browser runs | `tests/unit/` |
 
@@ -395,9 +395,9 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 
 - **Elevator shape:** a freestanding 2.4 x 2.4 m cab inside the room at the approved spot, door facing the room's entrance.
 - **Vote timer:** the 15 s starts at the first vote. When every player has voted, at most 3 s remain (so a solo player is not kept waiting). Votes can change until it ends.
-- **Haunt after a tie:** the haunted player sees a close ghost 4 s into the next round (not on the result screen). Only that player sees it; it never changes the result.
+- **Haunt after a tie:** a ghost stands in the elevator cab, just beside the player's line of sight, about 2.5 s into the result screen, for 6 s (near the player if they left the cab). Only that player sees it; it never changes the result.
 - **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. They never block anyone (ghosts no longer swing them, section 6.4).
-- **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21.
+- **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21; the ten ghosts were added on 2026-12-22 (section 6.2).
 - **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
 - **Sounds:** silence is the frightening part, so everything except the anomaly events is quiet, far away and hard to place.
   - *Zone beds* over HSP01, one per zone, 3 s cross-fade; a corridor mixes the zones around it, except zone E, which is heard only from inside the restricted wing (its rooms and SC8 to SC11). HSP01 plays at 55 % of its old level, so bed and HSP01 together are no louder (A-weighted) than HSP01 was alone.
@@ -432,8 +432,8 @@ and optional fields on `roundStart` (`elevator`) and `feedback` (`tie`, `nextInM
 | Elevator door | Opens or closes it for everybody after checking the player is at the elevator | Asks with E, animates what the server says |
 | Vote | Accepts a vote only from a player inside the cab (position checked on the server), counts, ends the vote (15 s from the first vote, 3 s after everyone voted), judges it with the true state of the map | Sends the vote, shows the counts and the timer, never learns what others chose |
 | Result | Majority wins; a tie or no votes records floor 1; shared lives and progress; next round 10 s later by itself | Shows the result and the countdown |
-| Haunt | Decides which wrong voters are haunted (10 % each) and sends that ghost to that player only | Plays it |
-| Ghost events | Schedules them (45 to 75 s gap, 30 s cooldown per ghost) from all players' positions; sends the same event to everyone, with the time since it started for late joiners | Plays the event; ghost reactions (head turn, stopping when looked at, vanishing) and flashlight failures stay local, as individual details |
+| Haunt | Decides which wrong voters are haunted (10 % each) and sends that ghost to that player only, while the result is shown | Plays it |
+| Ghost events | Schedules the ghost of the round (section 6.2) from all players' positions; sends the same event to everyone, with the time since it started for late joiners | Plays the event; ghost reactions (head turn, stopping when looked at, vanishing) and flashlight failures stay local, as individual details |
 
 Reconnecting restores the round, the door, the vote counts and the ghosts that are running. A player who leaves takes their vote
 with them; with fewer than two players connected for a minute the game ends as abandoned.

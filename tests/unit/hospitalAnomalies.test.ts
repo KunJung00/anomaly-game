@@ -7,8 +7,10 @@ import { createRng } from '../../src/core/Random';
 import { RoundManager } from '../../src/gameplay/RoundManager';
 import { DEFAULT_RULES } from '../../src/gameplay/GameRules';
 import { CORRIDORS, ROOMS } from '../../src/world/maps/abandoned-hospital/HospitalLayout';
-import { HOSPITAL_ANOMALIES, HOSPITAL_BEHAVIORS } from '../../src/world/maps/abandoned-hospital/HospitalAnomalies';
+import { GHOST_ANOMALY_WEIGHT, GHOST_TARGETS, ghostOfAnomaly, HOSPITAL_ANOMALIES, HOSPITAL_BEHAVIORS } from '../../src/world/maps/abandoned-hospital/HospitalAnomalies';
 import { anomalyChange, decoyChange } from '../../src/world/maps/abandoned-hospital/HospitalPatches';
+import { GhostPresence } from '../../src/world/maps/abandoned-hospital/GhostPresence';
+import { GHOST_IDS } from '../../src/hospital/ghosts/GhostCatalog';
 import { HospitalTargets } from '../../src/world/maps/abandoned-hospital/HospitalTargets';
 import { HOSPITAL_EVENTS } from '../../src/world/maps/abandoned-hospital/events/HospitalEventDefs';
 
@@ -16,15 +18,15 @@ import { HOSPITAL_EVENTS } from '../../src/world/maps/abandoned-hospital/events/
 function makeTargets(): { targets: HospitalTargets; armed: Map<string, boolean> } {
   const targets = new HospitalTargets();
   const armed = new Map<string, boolean>();
-  for (const e of HOSPITAL_EVENTS) {
-    armed.set(e.targetId, false);
+  for (const targetId of HOSPITAL_ANOMALIES.map((a) => a.targetId)) {
+    armed.set(targetId, false);
     targets.register({
-      id: e.targetId,
+      id: targetId,
       object: new Group(),
       collider: null,
-      home: { x: e.x, y: 0, z: -e.y, yaw: 0 },
+      home: { x: 0, y: 0, z: 0, yaw: 0 },
       extra: false,
-      event: { isArmed: () => armed.get(e.targetId) === true, setArmed: (on) => armed.set(e.targetId, on) },
+      event: { isArmed: () => armed.get(targetId) === true, setArmed: (on) => armed.set(targetId, on) },
     });
   }
   return { targets, armed };
@@ -32,14 +34,14 @@ function makeTargets(): { targets: HospitalTargets; armed: Map<string, boolean> 
 
 const spaceRect = (id: string) => ROOMS.find((r) => r.id === id)?.rect ?? CORRIDORS.find((c) => c.id === id)?.rect;
 
-describe('Hospital anomalies (events)', () => {
-  it('has the 22 approved events, enabled, with unique ids, targets and a behaviour each', () => {
-    expect(HOSPITAL_ANOMALIES).toHaveLength(22);
-    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.id)).size).toBe(22);
-    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.targetId)).size).toBe(22);
+describe('Hospital anomalies (events and ghosts)', () => {
+  it('has the 22 approved events and the ten ghosts, enabled, with unique ids, targets and a behaviour each', () => {
+    expect(HOSPITAL_ANOMALIES).toHaveLength(32);
+    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.id)).size).toBe(32);
+    expect(new Set(HOSPITAL_ANOMALIES.map((a) => a.targetId)).size).toBe(32);
     for (const a of HOSPITAL_ANOMALIES) {
       expect(a.enabled).toBe(true);
-      expect(a.primaryType).toBe('event');
+      expect(a.primaryType).toBe(a.id.startsWith('HG') ? 'entity' : 'event');
       expect(HOSPITAL_BEHAVIORS[a.id], a.id).toBeDefined();
       expect(difficultyScore(a.scores)).toBeGreaterThan(0);
       expect(a.spawnWeight).toBeGreaterThan(0);
@@ -131,6 +133,46 @@ describe('Hospital anomalies (events)', () => {
     const spawner = new AnomalySpawner(HOSPITAL_ANOMALIES, manager, createRng(1));
     const rounds = new RoundManager(DEFAULT_RULES, { reset: () => manager.reset(), spawn: (s) => spawner.spawn(s) }, createRng(1));
     rounds.startSession();
-    expect(JSON.stringify(rounds.publicState)).not.toMatch(/HE\d{2}|T-EV/);
+    expect(JSON.stringify(rounds.publicState)).not.toMatch(/H[EG]\d{2}|T-(EV|GH)/);
+  });
+
+  it('makes each ghost an anomaly: arming it haunts the round, restoring it leaves no ghost', () => {
+    expect([...GHOST_TARGETS.values()].sort()).toEqual([...GHOST_IDS].sort());
+    const targets = new HospitalTargets();
+    const presence = new GhostPresence();
+    presence.registerTargets(targets);
+    const ghosts = HOSPITAL_ANOMALIES.filter((a) => a.primaryType === 'entity');
+    const manager = new AnomalyManager(ghosts, targets, HOSPITAL_BEHAVIORS, null);
+    expect(presence.current).toBeNull();
+    for (const a of ghosts) {
+      expect(manager.activate(a.id), a.id).toEqual({ ok: true });
+      expect(presence.current).toBe(ghostOfAnomaly(a.id));
+      expect(manager.reset()).toEqual({ ok: true });
+      expect(presence.current).toBeNull();
+    }
+    expect(ghostOfAnomaly('HE01')).toBeNull();
+    expect(ghostOfAnomaly(null)).toBeNull();
+  });
+
+  it('chooses a ghost in about one round of five', () => {
+    expect(GHOST_ANOMALY_WEIGHT).toBe(10);
+    const { targets } = makeTargets();
+    const manager = new AnomalyManager(HOSPITAL_ANOMALIES, targets, HOSPITAL_BEHAVIORS, null);
+    const spawner = new AnomalySpawner(HOSPITAL_ANOMALIES, manager, createRng(11));
+    const chance = createRng(12);
+    let ghosts = 0;
+    const seen = new Set<string>();
+    for (let i = 0; i < 4000; i += 1) {
+      if (chance.next() >= DEFAULT_RULES.anomalyChance) continue;
+      const r = spawner.spawn(1 + (i % 8));
+      if (r.ok && ghostOfAnomaly(r.anomalyId)) {
+        ghosts += 1;
+        seen.add(r.anomalyId);
+      }
+      manager.reset();
+    }
+    expect(ghosts / 4000).toBeGreaterThan(0.16);
+    expect(ghosts / 4000).toBeLessThan(0.23);
+    expect(seen.size).toBe(10);
   });
 });

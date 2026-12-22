@@ -28,6 +28,7 @@ function makeDirector(over: Partial<GhostDirectorDeps> = {}, exploring = true): 
     sound: (id) => calls.sound.push(id),
     observer: () => ({ x: state.x, y: state.y, bearing: state.bearing, beamLevel: 1 }),
     localPlayerId: 'local',
+    roundGhost: () => 'nurse',
     exploring: () => state.exploring,
     seed: 4,
     ...over,
@@ -45,7 +46,7 @@ const run = (d: GhostDirector, seconds: number, step = 0.1): void => {
 
 describe('GhostDirector', () => {
   it('starts an event, shows a model, and removes it when the event ends', () => {
-    const { director } = makeDirector();
+    const { director } = makeDirector({ roundGhost: () => null });
     director.start(event('nurse', { spaceId: 'MC1', x: 30, y: 16 }));
     expect(director.activeGhosts).toHaveLength(1);
     expect(director.root.children.length).toBe(1);
@@ -118,16 +119,21 @@ describe('GhostDirector', () => {
     expect(director.activeGhosts).toHaveLength(0);
   });
 
-  it('schedules the first event about 45 to 75 seconds into the round', () => {
-    const { director } = makeDirector();
-    let started = -1;
-    director.onEvent = () => {
-      if (started < 0) started = elapsed;
-    };
-    let elapsed = 0;
-    for (; elapsed < 100 && started < 0; elapsed += 0.5) director.update(0.5);
-    expect(started).toBeGreaterThanOrEqual(44);
-    expect(started).toBeLessThanOrEqual(76);
+  it('shows nothing at all in a round without a ghost', () => {
+    const { director } = makeDirector({ roundGhost: () => null });
+    let events = 0;
+    director.onEvent = () => (events += 1);
+    run(director, 600);
+    expect(events).toBe(0);
+  });
+
+  it('keeps bringing back the ghost of the round, and only that one', () => {
+    const { director } = makeDirector({ roundGhost: () => 'surgeon' });
+    const seen: GhostEvent[] = [];
+    director.onEvent = (e) => seen.push(e);
+    run(director, 150);
+    expect(seen.length).toBeGreaterThan(2);
+    expect(new Set(seen.map((e) => e.ghostId))).toEqual(new Set(['surgeon']));
   });
 
   it('resetRound removes ghosts and starts a fresh gap', () => {
@@ -135,21 +141,41 @@ describe('GhostDirector', () => {
     director.start(event('nurse', { spaceId: 'MC1', x: 30, y: 16 }));
     director.resetRound();
     expect(director.activeGhosts).toHaveLength(0);
-    expect(director.scheduler.secondsToNext).toBeGreaterThanOrEqual(45);
+    expect(director.scheduler.secondsToNext).toBeGreaterThanOrEqual(15);
   });
 
-  it('plays a haunt for the local player a few seconds into the round, and ignores other players', () => {
-    const { director } = makeDirector();
+  it('plays a haunt for the local player on the result screen, never during a round, and ignores other players', () => {
+    const { director, state } = makeDirector({ roundGhost: () => null });
     const seen: GhostEvent[] = [];
     director.onEvent = (e) => seen.push(e);
     director.queueHaunt('someone-else');
-    director.queueHaunt('local', 4);
-    run(director, 3);
+    director.queueHaunt('local', 2.5);
+    run(director, 20);
+    expect(seen).toHaveLength(0); // still exploring: it would look like an anomaly
+    state.exploring = false;
+    run(director, 2);
     expect(seen).toHaveLength(0);
     run(director, 2);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.forPlayer).toBe('local');
-    expect(seen[0]?.range).toBe('close');
+    expect(director.activeGhosts[0]?.alpha).toBeGreaterThan(0.5); // the end of the round does not fade it out
+    director.queueHaunt('local', 2.5);
+    state.exploring = true;
+    director.resetRound();
+    expect(director.activeGhosts).toHaveLength(0);
+    state.exploring = false;
+    run(director, 10);
+    expect(seen).toHaveLength(1); // a haunt does not carry over
+  });
+
+  it('puts a haunt from the server where the player is looking, but never moves a shared ghost', () => {
+    const { director, state } = makeDirector({ external: true, roundGhost: () => null, hauntSpot: () => ({ spaceId: 'RECEPTION', x: 21, y: 6.5 }) });
+    state.exploring = false;
+    director.start(event('nurse', { forPlayer: 'local' }));
+    expect(director.activeGhosts[0]).toMatchObject({ x: 21, y: 6.5 });
+    director.cancelAll();
+    director.start(event('nurse'));
+    expect(director.activeGhosts[0]).toMatchObject({ x: 52, y: 8 });
   });
 
   it('ignores an event that is meant for another player', () => {
@@ -159,7 +185,7 @@ describe('GhostDirector', () => {
   });
 
   it('reuses ghost models instead of building new ones (object pooling)', () => {
-    const { director } = makeDirector();
+    const { director } = makeDirector({ roundGhost: () => null });
     director.start(event('lostChild', { spaceId: 'MC1', x: 50, y: 16 }));
     const first = director.root.children[0];
     run(director, 20);

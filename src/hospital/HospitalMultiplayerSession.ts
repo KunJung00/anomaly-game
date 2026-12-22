@@ -59,8 +59,7 @@ type VoteState = Extract<ServerMessage, { type: 'voteState' }>;
 /**
  * HospitalMultiplayerSession — the client side of a running MAP_002 game. It applies what the server says (the round's
  * anomaly, the elevator, the vote counts, the result, the ghost events) and sends the player's movement, door requests and
- * vote. It never decides anything itself: the server judges the vote and schedules every ghost. Ghost events are
- * atmosphere: this class never ties them to an answer.
+ * vote. It never decides anything itself: the server judges the vote and schedules every ghost.
  */
 export class HospitalMultiplayerSession {
   private readonly hooks: HospitalSessionHooks;

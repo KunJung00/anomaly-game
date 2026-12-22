@@ -19,7 +19,7 @@ export interface TargetRecord {
   readonly home: TargetHome;
   /** Absent in the normal state: an anomaly adds it. */
   readonly extra: boolean;
-  /** An anomaly event (see events/HospitalEvents): variant 'event' arms it, 'default' restores it. */
+  /** An anomaly event (see events/HospitalEvents) or a ghost (GhostPresence): variant 'event' arms it, 'default' restores it. */
   readonly event?: {
     isArmed(): boolean;
     setArmed(armed: boolean): void;

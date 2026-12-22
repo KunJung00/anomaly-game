@@ -23,6 +23,7 @@ import type { GhostId } from '../hospital/ghosts/GhostCatalog';
 import { HospitalHud } from '../hospital/HospitalHud';
 import { HospitalMultiplayerSession } from '../hospital/HospitalMultiplayerSession';
 import { playerSpawnAt } from '../world/maps/abandoned-hospital/HospitalLayout';
+import { cabHauntSpot } from '../hospital/elevator/ElevatorSpawn';
 import type { ElevatorId } from '../hospital/elevator/ElevatorSpawn';
 import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
@@ -98,7 +99,7 @@ export class Application {
   private flashlightHint: HTMLElement | null = null;
   /** MAP_002 only: rounds, anomalies and the elevator decision. */
   private hospitalGame: HospitalGame | null = null;
-  /** MAP_002 only: ghost events (atmosphere, separate from the anomaly system). */
+  /** MAP_002 only: shows the ghost of the round, when a ghost is the anomaly. */
   private ghostDirector: GhostDirector | null = null;
   /** MAP_002 only: zone beds, far sounds, footsteps, ghost voices and the elevator. */
   private soundscape: HospitalSoundscape | null = null;
@@ -340,6 +341,8 @@ export class Application {
         // Plan position and bearing (0 = north, PI/2 = east): the camera looks along (-sin yaw, -cos yaw) in the world.
         observer: () => ({ x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw, beamLevel: light.level }),
         localPlayerId: () => (this.hospitalMulti ? (this.session?.rooms?.state.playerId ?? LOCAL_PLAYER) : LOCAL_PLAYER),
+        roundGhost: () => hospital.ghostPresence.current,
+        hauntSpot: () => cabHauntSpot(hospital.elevator.activeId, player.position.x, -player.position.z, -cameraController.yaw),
         exploring: () => game.currentPhase === 'exploring',
         seed: (new URLSearchParams(window.location.search).get('ghostSeed') ? Number(new URLSearchParams(window.location.search).get('ghostSeed')) : Math.floor(Math.random() * 0x100000000)) >>> 0,
       });

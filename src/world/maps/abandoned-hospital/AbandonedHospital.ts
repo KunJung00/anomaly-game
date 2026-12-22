@@ -1,6 +1,7 @@
 import { Group } from 'three';
 import type { PhysicsWorld } from '../../../physics/PhysicsWorld';
 import type { GameMap } from '../../GameMap';
+import { GhostPresence } from './GhostPresence';
 import { HospitalBlockout } from './HospitalBlockout';
 import { HospitalDoors } from './HospitalDoors';
 import { HospitalElevator } from './HospitalElevator';
@@ -29,6 +30,8 @@ export class AbandonedHospital implements GameMap {
   /** The anomaly events (each one an anomaly target). */
   readonly events: HospitalEvents;
   readonly shadows: HospitalShadows;
+  /** The ghost that haunts this round, when a ghost is the anomaly. */
+  readonly ghostPresence = new GhostPresence();
   /** Props that anomalies may change. */
   get targets() {
     return this.blockout.targets;
@@ -47,6 +50,7 @@ export class AbandonedHospital implements GameMap {
     this.shadows = new HospitalShadows();
     this.events = new HospitalEvents(this.blockout.materials, physics, this.blockout.models);
     this.events.registerTargets(this.blockout.targets);
+    this.ghostPresence.registerTargets(this.blockout.targets);
     this.root.add(this.blockout.root, this.lighting.root, this.elevator.root, this.doors.root, this.shadows.root, this.events.root);
   }
 

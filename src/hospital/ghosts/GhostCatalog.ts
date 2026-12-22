@@ -1,7 +1,7 @@
 /**
  * GhostCatalog — the ten ghosts of MAP_002 and how each behaves (LEVEL_DESIGN_MAP_002.md section 6.1a, approved).
- * Pure data. Ghost events are atmosphere only: they never register as anomalies, never change anomaly answers and
- * never touch the RoundManager.
+ * Pure data. Since 2026-12-22 each ghost is also an anomaly (HospitalAnomalies builds those definitions from this list), so
+ * a ghost appears only in the rounds that chose it.
  *
  * Rule (approved 2026-12-21): a ghost is a figure that appears and leaves NOTHING behind. Anything that makes an object
  * act (doors, screens and machines waking up) belongs to the anomaly events, so ghosts only flicker or cut the light,

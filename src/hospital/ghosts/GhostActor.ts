@@ -86,7 +86,8 @@ export class GhostActor {
 
   constructor(event: GhostEvent, def: GhostDef) {
     this.event = event;
-    this.def = def;
+    // A haunt is a figure that simply stands there, turned toward its one player.
+    this.def = event.forPlayer === null ? def : { ...def, visibility: 'always', movement: 'static', reacts: { turnHead: 'fast' } };
     this.rng = createRng(event.seed);
     this.x = event.x;
     this.y = event.y;

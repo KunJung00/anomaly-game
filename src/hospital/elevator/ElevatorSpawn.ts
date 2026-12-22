@@ -1,5 +1,5 @@
 import { createRng } from '../../core/Random';
-import { ELEVATOR_SPAWNS } from '../../world/maps/abandoned-hospital/HospitalLayout';
+import { ELEVATOR_SPAWNS, ROOMS } from '../../world/maps/abandoned-hospital/HospitalLayout';
 
 export type ElevatorId = 'ELEV-A' | 'ELEV-B' | 'ELEV-C' | 'ELEV-D';
 
@@ -51,4 +51,28 @@ export function insideElevatorCab(id: ElevatorId, x: number, y: number, slack = 
 export function nearElevatorDoor(id: ElevatorId, x: number, y: number, slack = 0): boolean {
   const { u, v } = toCabLocal(id, x, y);
   return Math.abs(u) < DOOR_OPENING / 2 + 0.7 + slack && v > CAB_HALF - 0.2 - slack && v < CAB_HALF + 1.8 + slack;
+}
+
+/** The view past the player's shoulder: a ghost this far off the view direction is not hidden by the player or the result text. */
+const HAUNT_ANGLE = Math.PI / 4;
+
+/**
+ * Where a ghost stands to haunt a player inside the cab: beside their line of sight (`bearing`: 0 = north, PI/2 = east), on
+ * the side with more room. Null when they are not inside.
+ */
+export function cabHauntSpot(id: ElevatorId, x: number, y: number, bearing: number): { spaceId: string; x: number; y: number } | null {
+  if (!insideElevatorCab(id, x, y, 0.15)) return null;
+  const c = elevatorPosition(id);
+  const spaceId = ROOMS.find((r) => c.x >= r.rect.x0 && c.x < r.rect.x1 && c.y >= r.rect.y0 && c.y < r.rect.y1)?.id;
+  if (!spaceId) return null;
+  const reach = CAB_HALF - 0.45;
+  const keepIn = (v: number, middle: number): number => Math.max(middle - reach, Math.min(middle + reach, v));
+  const [left, right] = [-HAUNT_ANGLE, HAUNT_ANGLE].map((side) => {
+    const at = { x: keepIn(x + Math.sin(bearing + side) * 1.6, c.x), y: keepIn(y + Math.cos(bearing + side) * 1.6, c.y) };
+    return { ...at, room: Math.hypot(at.x - x, at.y - y) };
+  }) as [{ x: number; y: number; room: number }, { x: number; y: number; room: number }];
+  const best = right.room > left.room ? right : left;
+  // Pressed into the corner they are facing: there is only room behind them.
+  if (best.room < 0.7) return { spaceId, x: c.x + (x > c.x ? -reach : reach), y: c.y + (y > c.y ? -reach : reach) };
+  return { spaceId, x: best.x, y: best.y };
 }

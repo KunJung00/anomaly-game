@@ -2,36 +2,47 @@ import { createRng } from '../../core/Random';
 import type { Rng } from '../../core/Random';
 import { ghostAnchors, distance } from './GhostAnchors';
 import type { Point } from './GhostAnchors';
-import { GHOSTS, GHOST_BY_ID } from './GhostCatalog';
+import { GHOST_BY_ID } from './GhostCatalog';
 import type { GhostDef, GhostId } from './GhostCatalog';
 
 /**
- * GhostScheduler — decides when and where ghost events happen. Pure logic (no three.js), so a server can run it and
- * every client can play the same event from its seed and start time.
+ * GhostScheduler — decides when and where the ghost of the round appears. Pure logic (no three.js), so a server can run it
+ * and every client can play the same event from its seed and start time.
  *
- * Approved timing (LEVEL_DESIGN_MAP_002.md 6.2): a random gap of 45 to 75 s between ghost events, and a cooldown of
- * 30 s per ghost. That is roughly one or two events per round. Events are atmosphere: the scheduler knows nothing
- * about anomalies, rounds or answers.
+ * Approved 2026-12-22 (LEVEL_DESIGN_MAP_002.md 6.2): a ghost appears only when it was chosen for the round, and then it
+ * keeps coming back so the players can find it. Whoever comes near a place it haunts sees it soon. The scheduler is told
+ * which ghost to use; it knows nothing about rounds or answers.
  */
 export interface SchedulerConfig {
+  /** Seconds before the first appearance, and between the end of one appearance and the next. */
   gapMin: number;
   gapMax: number;
-  /** A ghost cannot appear again for this long after its last event ended. */
-  cooldown: number;
-  /** Chance that an event happens close to a player (otherwise far). */
+  /** A player this close to a place the ghost haunts (metres) makes it come within `nearDelay` seconds. */
+  nearHome: number;
+  nearDelay: number;
+  /** It never comes back sooner than this after its last appearance (seconds). */
+  rest: number;
+  /** Chance that it appears close to a player (otherwise far). */
   closeChance: number;
   closeRange: readonly [number, number];
   farRange: readonly [number, number];
 }
 
 export const DEFAULT_SCHEDULER_CONFIG: SchedulerConfig = {
-  gapMin: 45,
-  gapMax: 75,
-  cooldown: 30,
-  closeChance: 0.4,
+  gapMin: 15,
+  gapMax: 25,
+  nearHome: 10,
+  nearDelay: 4,
+  rest: 10,
+  closeChance: 0.5,
   closeRange: [3, 8],
   farRange: [12, 32],
 };
+
+/** Ghosts that can haunt a player inside the elevator: standing figures that fit in the cab. */
+const HAUNTERS: readonly GhostId[] = ['faceless', 'nurse', 'lostChild', 'doctor', 'forgotten', 'surgeon'];
+/** A haunt fits inside the result screen (10 s). */
+const HAUNT_SECONDS = 6;
 
 export interface SchedulerPlayer {
   id: string;
@@ -43,7 +54,14 @@ export interface SchedulerPlayer {
 export interface SchedulerWorld {
   /** The round is in its exploring phase. */
   exploring: boolean;
+  /** The ghost that haunts this round, or null: then nothing appears. */
+  ghostId: GhostId | null;
   players: readonly SchedulerPlayer[];
+}
+
+/** Where a haunt happens. */
+export interface HauntSpot extends Point {
+  spaceId: string;
 }
 
 /** One ghost event. Everything random inside it comes from `seed`, so all clients play the same thing. */
@@ -58,7 +76,7 @@ export interface GhostEvent {
   seed: number;
   durationSec: number;
   range: 'close' | 'far';
-  /** A haunt for one player only: just that client plays it. Null for a shared event. */
+  /** A haunt on the result screen, for one player only: just that client plays it. Null for a shared event. */
   forPlayer: string | null;
 }
 
@@ -67,8 +85,8 @@ export class GhostScheduler {
   private readonly rng: Rng;
   private clock = 0;
   private nextAt: number;
+  private restUntil = 0;
   private nextInstance = 1;
-  private readonly cooldownUntil = new Map<GhostId, number>();
 
   constructor(seed: number, config: SchedulerConfig = DEFAULT_SCHEDULER_CONFIG) {
     this.config = config;
@@ -76,72 +94,80 @@ export class GhostScheduler {
     this.nextAt = this.rollGap();
   }
 
-  /** A new round starts: events begin again after a fresh gap, and nothing carries over. */
+  /** A new round starts: a fresh gap, and nothing carries over. */
   resetRound(): void {
     this.clock = 0;
-    this.cooldownUntil.clear();
+    this.restUntil = 0;
     this.nextAt = this.rollGap();
   }
 
-  /** Seconds until the next shared event (for tests and the debug view). */
+  /** Seconds until the next appearance (for tests and the debug view). */
   get secondsToNext(): number {
     return Math.max(0, this.nextAt - this.clock);
   }
 
-  /** Advance time. Returns a new shared event when it is due, otherwise null. Time only passes while exploring. */
+  /** Advance time. Returns an appearance when it is due, otherwise null. Time only passes while a haunted round is explored. */
   update(dt: number, world: SchedulerWorld): GhostEvent | null {
-    if (!world.exploring || world.players.length === 0) return null;
+    const ghost = world.ghostId === null ? undefined : GHOST_BY_ID.get(world.ghostId);
+    if (!ghost || !world.exploring || world.players.length === 0) return null;
     this.clock += dt;
+    const visitor = this.visitor(ghost, world.players);
+    if (visitor) this.nextAt = Math.min(this.nextAt, Math.max(this.clock + this.config.nearDelay, this.restUntil));
     if (this.clock < this.nextAt) return null;
-    const event = this.pick(world.players, null);
-    // Whether or not an event was possible, the next one is a full gap away, so the pace stays calm.
-    this.nextAt = this.clock + this.rollGap();
-    return event;
+
+    const close = this.rng.next() < this.config.closeChance;
+    const target = visitor ?? (world.players[Math.floor(this.rng.next() * world.players.length)] as SchedulerPlayer);
+    const spot = this.spotFor(ghost, target, close ? this.config.closeRange : this.config.farRange, world.players);
+    this.restUntil = this.clock + (spot ? ghost.duration : 0) + this.config.rest;
+    this.nextAt = this.clock + (spot ? ghost.duration : 0) + this.rollGap();
+    return spot ? this.event(ghost, target, spot.spaceId, spot.point, ghost.duration, close ? 'close' : 'far', null) : null;
   }
 
   /**
-   * A haunt for one player (after an elevator tie): a close encounter for that player only. It does not use up the
-   * regular gap and ignores the per-ghost cooldown, but it never starts while another event is on top of that player.
+   * A haunt for one player after an elevator tie, on the result screen: the round is decided, so it cannot mislead anybody.
+   * It happens at `spot` (inside the cab, with the player), or near the player when they left the cab.
    */
-  haunt(player: SchedulerPlayer): GhostEvent | null {
-    return this.pick([player], player.id, true);
+  haunt(player: SchedulerPlayer, spot: HauntSpot | null = null): GhostEvent | null {
+    const ghost = ghostDef(HAUNTERS[Math.floor(this.rng.next() * HAUNTERS.length)] as GhostId);
+    const place = spot ? { spaceId: spot.spaceId, point: { x: spot.x, y: spot.y } } : this.spotFor(ghost, player, this.config.closeRange, [player]);
+    return place ? this.event(ghost, player, place.spaceId, place.point, HAUNT_SECONDS, 'close', player.id) : null;
+  }
+
+  private event(ghost: GhostDef, target: Point, spaceId: string, at: Point, durationSec: number, range: 'close' | 'far', forPlayer: string | null): GhostEvent {
+    return {
+      instanceId: this.nextInstance++,
+      ghostId: ghost.id,
+      spaceId,
+      x: at.x,
+      y: at.y,
+      yaw: Math.atan2(target.x - at.x, target.y - at.y),
+      seed: Math.floor(this.rng.next() * 0x100000000) >>> 0,
+      durationSec,
+      range,
+      forPlayer,
+    };
   }
 
   private rollGap(): number {
     return this.config.gapMin + this.rng.next() * (this.config.gapMax - this.config.gapMin);
   }
 
-  private pick(players: readonly SchedulerPlayer[], forPlayer: string | null, ignoreCooldown = false): GhostEvent | null {
-    const free = GHOSTS.filter((g) => ignoreCooldown || (this.cooldownUntil.get(g.id) ?? 0) <= this.clock);
-    const close = forPlayer !== null || this.rng.next() < this.config.closeChance;
-    const range = close ? this.config.closeRange : this.config.farRange;
-    const target = players[Math.floor(this.rng.next() * players.length)] as SchedulerPlayer;
-
-    // Try the ghosts in weighted random order until one has a spot at the wanted distance.
-    const pool = [...free];
-    while (pool.length > 0) {
-      const index = this.weightedIndex(pool);
-      const ghost = pool.splice(index, 1)[0] as GhostDef;
-      const spot = this.spotFor(ghost, target, range, players);
-      if (!spot) continue;
-      const instanceId = this.nextInstance++;
-      const seed = Math.floor(this.rng.next() * 0x100000000) >>> 0;
-      this.cooldownUntil.set(ghost.id, this.clock + ghost.duration + this.config.cooldown);
-      const toTarget = Math.atan2(target.x - spot.point.x, target.y - spot.point.y);
-      return {
-        instanceId,
-        ghostId: ghost.id,
-        spaceId: spot.spaceId,
-        x: spot.point.x,
-        y: spot.point.y,
-        yaw: toTarget,
-        seed,
-        durationSec: ghost.duration,
-        range: close ? 'close' : 'far',
-        forPlayer,
-      };
+  /** The player closest to a place this ghost haunts, when somebody is near enough. */
+  private visitor(ghost: GhostDef, players: readonly SchedulerPlayer[]): SchedulerPlayer | null {
+    let best: SchedulerPlayer | null = null;
+    let bestDistance = this.config.nearHome;
+    for (const p of players) {
+      for (const spaceId of ghost.spaces) {
+        for (const a of ghostAnchors(spaceId)) {
+          const d = distance(a, p);
+          if (d < bestDistance) {
+            best = p;
+            bestDistance = d;
+          }
+        }
+      }
     }
-    return null;
+    return best;
   }
 
   private spotFor(ghost: GhostDef, target: SchedulerPlayer, range: readonly [number, number], players: readonly SchedulerPlayer[]): { spaceId: string; point: Point } | null {
@@ -161,16 +187,6 @@ export class GhostScheduler {
     const near = candidates.filter((c) => c.score === min);
     const chosen = near[Math.floor(this.rng.next() * near.length)];
     return chosen ? { spaceId: chosen.spaceId, point: chosen.point } : null;
-  }
-
-  private weightedIndex(pool: readonly GhostDef[]): number {
-    const total = pool.reduce((sum, g) => sum + g.weight, 0);
-    let roll = this.rng.next() * total;
-    for (let i = 0; i < pool.length; i += 1) {
-      roll -= (pool[i] as GhostDef).weight;
-      if (roll < 0) return i;
-    }
-    return pool.length - 1;
   }
 }
 

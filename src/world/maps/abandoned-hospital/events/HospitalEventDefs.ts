@@ -5,9 +5,9 @@ import type { ZoneId } from '../HospitalLayout';
  * HospitalEventDefs — the 22 anomaly events of MAP_002 (approved list, 2026-12-21). Pure data, no three.js, so the
  * server, the tests and the scene all read the same list.
  *
- * Rule that separates them from ghosts: an anomaly is an OBJECT that does something and LEAVES A TRACE that stays until
- * the round ends (a corpse sitting up, a drawer left open). A ghost is a figure that appears and leaves nothing behind;
- * ghosts never count. Every event therefore has a final state the player can still find after missing the moment.
+ * Rule that separates them from ghosts: an event is an OBJECT that does something and LEAVES A TRACE that stays until the
+ * round ends (a corpse sitting up, a drawer left open), so the player can still find it after missing the moment. A ghost is
+ * a figure that leaves nothing behind and comes back instead. Both are anomalies (see HospitalAnomalies).
  *
  * How an event starts (client side, for each player on their own screen):
  * - `lookAway`: the player has looked at the object, then turned away; it changes while nobody watches.

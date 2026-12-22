@@ -173,5 +173,5 @@ startInMs, elapsedMs }`. A haunt has `forPlayer` set and is sent to that player 
 
 Rules: majority of the votes decides; a tie or no votes records floor 1; the vote lasts 15 s from the first vote (3 s once everybody has
 voted); the next round starts 10 s after the result without any confirmation; positions are checked against the hospital's rooms and
-corridors instead of the station's areas; the four lobby spawns are given by the player's place in the room. Ghost events never
-change rounds, answers or anomalies.
+corridors instead of the station's areas; the four lobby spawns are given by the player's place in the room. A shared ghost event
+is only sent in a round whose anomaly is that ghost; haunts are only sent while a result is shown.

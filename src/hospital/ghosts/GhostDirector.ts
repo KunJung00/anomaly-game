@@ -6,7 +6,7 @@ import type { GhostEffect, GhostId } from './GhostCatalog';
 import { createGhostModel } from './GhostModels';
 import type { GhostModel } from './GhostModels';
 import { GhostScheduler } from './GhostScheduler';
-import type { GhostEvent } from './GhostScheduler';
+import type { GhostEvent, HauntSpot } from './GhostScheduler';
 
 /**
  * What a ghost event may change in the hospital. All of it is atmosphere that leaves no trace: light, shadows, sound.
@@ -32,7 +32,11 @@ export interface GhostDirectorDeps {
    * haunts. Start them with `start(event, elapsedSeconds)`.
    */
   external?: boolean;
-  /** The round is in its exploring phase (events only start then). */
+  /** The ghost that haunts this round, or null (then no ghost appears). */
+  roundGhost(): GhostId | null;
+  /** Where a haunt stands: in the elevator cab with the player, or null when the player is not in it. */
+  hauntSpot?(): HauntSpot | null;
+  /** The round is in its exploring phase (events only start then; haunts only outside it). */
   exploring(): boolean;
   seed: number;
 }
@@ -48,12 +52,12 @@ interface Running {
 const FLASHLIGHT_EFFECT_RANGE = 14;
 
 /**
- * GhostDirector — runs ghost events on MAP_002: the scheduler decides when, a GhostActor plays each event, a model
+ * GhostDirector — runs the ghost of the round on MAP_002: the scheduler decides when, a GhostActor plays each event, a model
  * shows it, and the event's atmosphere effects (flickering light, wall shadows, sound, a scripted flashlight failure)
  * happen on their own timeline.
  *
- * Ghost events are separate from the anomaly system: this class does not import it, never reads an anomaly, and
- * never changes a prop, a round or an answer. Models are pooled per ghost, so nothing is built during play after
+ * A ghost is an anomaly of the round (approved 2026-12-22), but this class does not know that: it is told which ghost may
+ * appear (`roundGhost`) and never changes a prop, a round or an answer. Models are pooled per ghost, so nothing is built during play after
  * the first appearance of each ghost.
  */
 export class GhostDirector {
@@ -107,6 +111,7 @@ export class GhostDirector {
   /** A new round starts: ghosts go away and the first event is a fresh gap away. */
   resetRound(): void {
     this.cancelAll();
+    this.hauntQueue.length = 0;
     this.scheduler.resetRound();
   }
 
@@ -116,10 +121,10 @@ export class GhostDirector {
   }
 
   /**
-   * The elevator vote was a tie and this player must be haunted. The ghost comes a few seconds into the next round
-   * (the result screen is no place for it) and only that player sees it.
+   * The elevator vote was a tie and this player must be haunted. The ghost comes while the result is on screen: in the next
+   * round it would look like an anomaly. Only that player sees it.
    */
-  queueHaunt(playerId: string, delaySeconds = 4): void {
+  queueHaunt(playerId: string, delaySeconds = 2.5): void {
     if (!this.external && playerId === this.localId) this.hauntQueue.push({ playerId, delay: delaySeconds });
   }
 
@@ -127,13 +132,14 @@ export class GhostDirector {
   haunt(playerId: string): void {
     if (this.external || playerId !== this.localId) return; // only that client plays it; in multiplayer the server decides
     const o = this.deps.observer();
-    const event = this.scheduler.haunt({ id: playerId, x: o.x, y: o.y });
+    const event = this.scheduler.haunt({ id: playerId, x: o.x, y: o.y }, this.deps.hauntSpot?.() ?? null);
     if (event) this.start(event);
   }
 
   /** Start a specific event (tests, debug, and events received from a server). `elapsedSeconds` > 0 catches up a late join. */
-  start(event: GhostEvent, elapsedSeconds = 0): void {
-    if (event.forPlayer !== null && event.forPlayer !== this.localId) return;
+  start(received: GhostEvent, elapsedSeconds = 0): void {
+    if (received.forPlayer !== null && received.forPlayer !== this.localId) return;
+    const event = received.forPlayer === null ? received : this.inSight(received);
     const def = GHOST_BY_ID.get(event.ghostId);
     if (!def) return;
     const model = this.acquire(event.ghostId);
@@ -147,10 +153,19 @@ export class GhostDirector {
     this.onEvent?.(event);
   }
 
+  /** A haunt is seen by one player only, so it stands where that player is looking right now (the server cannot know that). */
+  private inSight(event: GhostEvent): GhostEvent {
+    const spot = this.deps.hauntSpot?.();
+    if (!spot) return event;
+    const o = this.deps.observer();
+    return { ...event, ...spot, yaw: Math.atan2(o.x - spot.x, o.y - spot.y) };
+  }
+
   update(dt: number): void {
     this.clock += dt;
     const obs = this.deps.observer();
-    if (this.deps.exploring() && !this.external) {
+    const exploring = this.deps.exploring();
+    if (!this.external && !exploring) {
       for (const h of [...this.hauntQueue]) {
         h.delay -= dt;
         if (h.delay <= 0) {
@@ -158,10 +173,12 @@ export class GhostDirector {
           this.haunt(h.playerId);
         }
       }
-      const event = this.scheduler.update(dt, { exploring: true, players: [{ id: this.localId, x: obs.x, y: obs.y }] });
+    }
+    if (!this.external && exploring) {
+      const event = this.scheduler.update(dt, { exploring: true, ghostId: this.deps.roundGhost(), players: [{ id: this.localId, x: obs.x, y: obs.y }] });
       if (event) this.start(event);
-    } else if (!this.deps.exploring() && this.running.length > 0) {
-      for (const r of this.running) r.actor.dismiss();
+    } else if (!exploring) {
+      for (const r of this.running) if (r.actor.event.forPlayer === null) r.actor.dismiss();
     }
 
     for (const r of [...this.running]) {

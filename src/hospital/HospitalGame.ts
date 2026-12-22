@@ -37,7 +37,7 @@ type Phase = 'exploring' | 'result' | 'finished';
 /**
  * HospitalGame — rounds on MAP_002. It reuses the existing RoundManager, AnomalyManager and AnomalySpawner, and adds the
  * elevator decision: find the active elevator, open it, step inside and vote for Floor 1 (anomaly found) or Floor 2
- * (no anomaly). Ghost events never feed this class, and nothing here reads them.
+ * (no anomaly). A ghost is an anomaly like any other here; showing it is the GhostDirector's job.
  */
 export class HospitalGame {
   readonly rounds: RoundManager;

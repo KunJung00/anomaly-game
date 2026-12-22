@@ -5,6 +5,7 @@ import { FOOTPRINTS, placementBounds } from '../../src/world/maps/abandoned-hosp
 import { ghostAnchors } from '../../src/hospital/ghosts/GhostAnchors';
 import { GHOSTS, GHOST_IDS } from '../../src/hospital/ghosts/GhostCatalog';
 import type { GhostId } from '../../src/hospital/ghosts/GhostCatalog';
+import { cabHauntSpot, ELEVATOR_IDS, elevatorPosition, insideElevatorCab } from '../../src/hospital/elevator/ElevatorSpawn';
 import { GhostActor } from '../../src/hospital/ghosts/GhostActor';
 import type { ObserverState } from '../../src/hospital/ghosts/GhostActor';
 import { DEFAULT_SCHEDULER_CONFIG, GhostScheduler, ghostDef } from '../../src/hospital/ghosts/GhostScheduler';
@@ -12,14 +13,14 @@ import type { GhostEvent } from '../../src/hospital/ghosts/GhostScheduler';
 
 const spaceIds = new Set([...ROOMS.map((r) => r.id), ...CORRIDORS.map((c) => c.id)]);
 const lobbyPlayers = [{ id: 'p1', x: 60, y: 6 }];
-const exploring = { exploring: true, players: lobbyPlayers };
+const exploring = { exploring: true, ghostId: 'nurse' as GhostId, players: lobbyPlayers };
 
-/** Run a scheduler for `seconds` and collect the shared events. */
-function collect(seed: number, seconds: number, players = lobbyPlayers): Array<{ at: number; event: GhostEvent }> {
+/** Run a scheduler for `seconds` with one ghost haunting the round, and collect its appearances. */
+function collect(seed: number, seconds: number, ghostId: GhostId | null = 'nurse', players = lobbyPlayers): Array<{ at: number; event: GhostEvent }> {
   const s = new GhostScheduler(seed);
   const out: Array<{ at: number; event: GhostEvent }> = [];
   for (let t = 0; t < seconds; t += 0.5) {
-    const e = s.update(0.5, { exploring: true, players });
+    const e = s.update(0.5, { exploring: true, ghostId, players });
     if (e) out.push({ at: t + 0.5, event: e });
   }
   return out;
@@ -53,7 +54,7 @@ describe('Ghost catalog', () => {
     expect(new Set(keys).size).toBe(GHOSTS.length);
   });
 
-  it('only uses effects that leave no trace (no doors or machines: those are anomaly events)', () => {
+  it('only uses effects that leave no trace (no doors or machines: those belong to the events)', () => {
     const allowed = new Set(['flicker', 'blackout', 'shadow', 'flashlight', 'sound']);
     for (const g of GHOSTS) for (const e of g.effects) expect(allowed.has(e.type)).toBe(true);
   });
@@ -78,55 +79,69 @@ describe('Ghost anchors', () => {
   });
 });
 
-describe('GhostScheduler timing (approved: 45 to 75 s gap, 30 s cooldown per ghost)', () => {
-  it('does not start an event before the first gap', () => {
-    expect(collect(1, 44.5).length).toBe(0);
+describe('GhostScheduler (approved 2026-12-22: only the ghost of the round, and it keeps coming back)', () => {
+  const C = DEFAULT_SCHEDULER_CONFIG;
+  /** Far from every place the surgeon haunts. */
+  const far = [{ id: 'p1', x: 4, y: 24 }];
+
+  it('never shows a ghost in a round that no ghost haunts', () => {
+    expect(collect(1, 5000, null)).toEqual([]);
   });
 
-  it('keeps every gap between 45 and 75 seconds', () => {
-    const events = collect(7, 4000);
-    expect(events.length).toBeGreaterThan(30);
-    for (let i = 1; i < events.length; i += 1) {
-      const gap = (events[i] as { at: number }).at - (events[i - 1] as { at: number }).at;
-      expect(gap).toBeGreaterThanOrEqual(DEFAULT_SCHEDULER_CONFIG.gapMin - 0.51);
-      expect(gap).toBeLessThanOrEqual(DEFAULT_SCHEDULER_CONFIG.gapMax + 0.51);
+  it('shows only the ghost that was chosen, for every ghost', () => {
+    for (const id of GHOST_IDS) {
+      const events = collect(7, 600, id);
+      expect(events.length, id).toBeGreaterThan(5);
+      expect(new Set(events.map((e) => e.event.ghostId)), id).toEqual(new Set([id]));
     }
   });
 
-  it('gives roughly one or two events in a 60 to 120 second round', () => {
-    let total = 0;
-    for (let seed = 1; seed <= 40; seed += 1) total += collect(seed, 90).length;
-    const perRound = total / 40;
-    expect(perRound).toBeGreaterThan(0.9);
-    expect(perRound).toBeLessThan(2.2);
-  });
-
-  it('never repeats a ghost before its 30 s cooldown has passed', () => {
-    const events = collect(11, 6000);
-    const lastEnd = new Map<GhostId, number>();
-    for (const { at, event } of events) {
-      const end = lastEnd.get(event.ghostId);
-      if (end !== undefined) expect(at - end, event.ghostId).toBeGreaterThanOrEqual(DEFAULT_SCHEDULER_CONFIG.cooldown - 1);
-      lastEnd.set(event.ghostId, at + event.durationSec);
+  it('comes first after 15 to 25 seconds, and again 15 to 25 seconds after it left', () => {
+    for (let seed = 1; seed <= 20; seed += 1) {
+      const events = collect(seed, 600, 'surgeon', far);
+      expect(events[0]?.at).toBeGreaterThanOrEqual(C.gapMin);
+      expect(events[0]?.at).toBeLessThanOrEqual(C.gapMax + 0.5);
+      for (let i = 1; i < events.length; i += 1) {
+        const before = events[i - 1] as { at: number; event: GhostEvent };
+        const gap = (events[i] as { at: number }).at - before.at - before.event.durationSec;
+        expect(gap).toBeGreaterThanOrEqual(C.gapMin - 0.5);
+        expect(gap).toBeLessThanOrEqual(C.gapMax + 0.5);
+      }
     }
   });
 
-  it('uses every ghost over a long time', () => {
-    const seen = new Set(collect(3, 40000).map((e) => e.event.ghostId));
-    expect(seen.size).toBe(10);
+  it('shows itself within seconds to a player who visits any place it haunts, but rests between appearances', () => {
+    for (const g of GHOSTS) {
+      for (const space of g.spaces) {
+        const a = ghostAnchors(space)[0] as { x: number; y: number };
+        const events = collect(3, 200, g.id, [{ id: 'p1', x: a.x, y: a.y }]);
+        expect(events[0]?.at, `${g.id} in ${space}`).toBeLessThanOrEqual(C.nearDelay + 1);
+        for (let i = 1; i < events.length; i += 1) {
+          const before = events[i - 1] as { at: number; event: GhostEvent };
+          const pause = (events[i] as { at: number }).at - before.at - before.event.durationSec;
+          expect(pause).toBeGreaterThanOrEqual(C.rest - 0.5);
+          expect(pause).toBeLessThanOrEqual(C.rest + C.nearDelay + 1);
+        }
+      }
+    }
+  });
+
+  it('comes to the player who is near its place, not to the others', () => {
+    const near = { id: 'p2', x: 46, y: 36 }; // at the door of the operating room
+    for (const { event } of collect(5, 300, 'surgeon', [...far, near])) expect(Math.hypot(event.x - near.x, event.y - near.y)).toBeLessThan(15);
   });
 
   it('only passes time while the round is exploring', () => {
     const s = new GhostScheduler(2);
-    for (let i = 0; i < 1000; i += 1) expect(s.update(1, { exploring: false, players: lobbyPlayers })).toBeNull();
-    expect(s.secondsToNext).toBeGreaterThan(40);
+    for (let i = 0; i < 1000; i += 1) expect(s.update(1, { ...exploring, exploring: false })).toBeNull();
+    expect(s.secondsToNext).toBeGreaterThanOrEqual(C.gapMin);
   });
 
   it('restarts the gap when a new round begins', () => {
     const s = new GhostScheduler(2);
     for (let i = 0; i < 40; i += 1) s.update(1, exploring);
     s.resetRound();
-    expect(s.secondsToNext).toBeGreaterThanOrEqual(45);
+    expect(s.secondsToNext).toBeGreaterThanOrEqual(C.gapMin);
   });
 
   it('is deterministic: the same seed and the same players give the same events', () => {
@@ -150,10 +165,34 @@ describe('GhostScheduler timing (approved: 45 to 75 s gap, 30 s cooldown per gho
 
   it('haunts one player with a close event for that player only', () => {
     const s = new GhostScheduler(9);
-    const e = s.haunt({ id: 'p2', x: 30, y: 16 });
+    const e = s.haunt({ id: 'p2', x: 30, y: 18 });
     expect(e).not.toBeNull();
     expect(e?.forPlayer).toBe('p2');
     expect(e?.range).toBe('close');
+    expect(e?.durationSec).toBeLessThan(8); // it is over before the next round starts
+  });
+
+  it('haunts a player inside the elevator beside their line of sight', () => {
+    for (const id of ELEVATOR_IDS) {
+      const c = elevatorPosition(id);
+      for (const [dx, dy] of [[0, 0], [0.8, 0.8], [-0.8, 0.8], [0.8, -0.8], [-0.8, -0.8], [0.8, 0]] as const) {
+        const player = { x: c.x + dx, y: c.y + dy };
+        for (let b = 0; b < Math.PI * 2; b += Math.PI / 8) {
+          const s = cabHauntSpot(id, player.x, player.y, b) as { x: number; y: number };
+          expect(insideElevatorCab(id, s.x, s.y)).toBe(true);
+          expect(Math.hypot(s.x - player.x, s.y - player.y), `${id} ${dx},${dy} looking ${b}`).toBeGreaterThanOrEqual(0.7);
+        }
+        const spot = cabHauntSpot(id, player.x, player.y, 0);
+        if (!spot) continue;
+        const e = new GhostScheduler(3).haunt({ id: 'p1', ...player }, spot) as GhostEvent;
+        const actor = new GhostActor(e, ghostDef(e.ghostId));
+        let pose = actor.update(0.05, { ...player, bearing: 0, beamLevel: 0 });
+        for (let t = 0; t < 3; t += 0.05) pose = actor.update(0.05, { ...player, bearing: 0, beamLevel: 0 });
+        expect(pose.alpha).toBeGreaterThan(0.9);
+        expect([pose.x, pose.y]).toEqual([spot.x, spot.y]);
+      }
+      expect(cabHauntSpot(id, c.x, c.y + 5, 0)).toBeNull();
+    }
   });
 
   it('carries no anomaly information in an event', () => {

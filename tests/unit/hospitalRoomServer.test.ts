@@ -5,6 +5,7 @@ import type { ElevatorId } from '../../src/hospital/elevator/ElevatorSpawn';
 import { RoomServer } from '../../src/multiplayer/RoomServer';
 import type { Connection } from '../../src/multiplayer/RoomServer';
 import type { ServerMessage } from '../../src/multiplayer/messages/Messages';
+import { GHOST_TARGETS } from '../../src/world/maps/abandoned-hospital/HospitalAnomalies';
 import { PLAYER_SPAWNS } from '../../src/world/maps/abandoned-hospital/HospitalLayout';
 
 class FakeSocket implements Connection {
@@ -227,44 +228,54 @@ describe('MAP_002 room: elevator vote', () => {
 });
 
 describe('MAP_002 room: ghost events', () => {
-  function collectGhosts(seed: number, seconds: number): { events: ReturnType<FakeSocket['of']>; a: Client; b: Client } {
-    const s = newServer(seed);
+  /** Play round 1 for `seconds` on a server; `ghost` is the ghost that haunts it (null: an event or a normal round). */
+  function collectGhosts(seed: number, seconds: number, rulesOver: Partial<typeof DEFAULT_RULES> = {}): { ghost: string | null; a: Client; b: Client } {
+    const s = newServer(seed, rulesOver);
     const a = connect(s, 'Ann');
     const b = connect(s, 'Bo');
     startGame([a, b]);
+    const world = a.sock.last('roundStart')?.world[0];
+    const ghost = world?.kind === 'change' && world.patch.variant === 'event' ? (GHOST_TARGETS.get(world.targetId) ?? null) : null;
     // keep both players in the building and awake
     let t = 0;
     for (let i = 0; i < seconds; i += 1) {
       t += 1000;
       if (i % 10 === 0) {
-        a.say({ type: 'move', seq: a.seq++, x: 60, y: 0, z: -8, yaw: 0 }, t);
-        b.say({ type: 'move', seq: b.seq++, x: 61, y: 0, z: -8, yaw: 0 }, t);
+        a.say({ type: 'move', seq: a.seq++, x: 57, y: 0, z: -8, yaw: 0 }, t);
+        b.say({ type: 'move', seq: b.seq++, x: 58, y: 0, z: -8, yaw: 0 }, t);
       }
       s.tick(t);
     }
-    return { events: a.sock.of('ghostEvent') as never, a, b };
+    return { ghost, a, b };
   }
+  const haunted = Array.from({ length: 60 }, (_, i) => i + 1).filter((seed) => collectGhosts(seed, 0).ghost !== null);
 
-  it('decides ghost events on the server and sends the same event to every player', () => {
-    const { a, b } = collectGhosts(3, 200);
-    const ea = a.sock.of('ghostEvent').filter((e) => e.forPlayer === null);
-    const eb = b.sock.of('ghostEvent').filter((e) => e.forPlayer === null);
-    expect(ea.length).toBeGreaterThan(0);
-    expect(eb).toEqual(ea);
+  it('shows the ghost only in a round that has it as the anomaly, the same to every player', () => {
+    expect(haunted.length).toBeGreaterThan(8);
+    expect(haunted.length).toBeLessThan(40);
+    for (let seed = 1; seed <= 60; seed += 1) {
+      const { ghost, a, b } = collectGhosts(seed, 90);
+      const ea = a.sock.of('ghostEvent');
+      expect(b.sock.of('ghostEvent')).toEqual(ea);
+      if (ghost === null) expect(ea, `seed ${seed}`).toEqual([]);
+      else {
+        expect(ea.length, `seed ${seed}`).toBeGreaterThan(1); // it comes back
+        expect(new Set(ea.map((e) => e.ghostId))).toEqual(new Set([ghost]));
+      }
+    }
   });
 
-  it('keeps ghost events 45 to 75 seconds apart on the server', () => {
-    const { a } = collectGhosts(4, 1500);
-    const ev = a.sock.of('ghostEvent').filter((e) => e.forPlayer === null);
-    expect(ev.length).toBeGreaterThan(5);
+  it('never shows a ghost in normal rounds', () => {
+    for (let seed = 1; seed <= 20; seed += 1) expect(collectGhosts(seed, 300, { anomalyChance: 0 }).a.sock.of('ghostEvent')).toEqual([]);
   });
 
   it('puts no anomaly information in a ghost event', () => {
-    const { a } = collectGhosts(5, 400);
-    for (const e of a.sock.of('ghostEvent')) expect(JSON.stringify(e)).not.toMatch(/anomaly|answer|HA\d{3}|HE\d{2}|T-/i);
+    const { a } = collectGhosts(haunted[0] as number, 400);
+    expect(a.sock.of('ghostEvent').length).toBeGreaterThan(5);
+    for (const e of a.sock.of('ghostEvent')) expect(JSON.stringify(e)).not.toMatch(/anomaly|answer|HA\d{3}|H[EG]\d{2}|T-/i);
   });
 
-  it('a haunt after a tie goes to the haunted player only', () => {
+  it('a haunt after a tie goes to the haunted player only, and only while the result is shown', () => {
     let seen = 0;
     for (let seed = 1; seed <= 60 && seen === 0; seed += 1) {
       const s = newServer(seed, { anomalyChance: 0 });
@@ -278,8 +289,12 @@ describe('MAP_002 room: ghost events', () => {
       s.tick(now);
       a.say({ type: 'vote', roundId: 1, floor: 1 }, now + 100); // wrong when there is no anomaly
       b.say({ type: 'vote', roundId: 1, floor: 2 }, now + 200);
-      now = run(s, now + 200, 5);
-      now = run(s, now, 22); // next round plus the haunt delay
+      now = run(s, now + 200, 11); // the vote ends, then the result is on screen
+      expect(a.sock.of('roundStart')).toHaveLength(1);
+      const during = a.sock.of('ghostEvent').length;
+      now = run(s, now, 40); // and well into the next, normal round
+      expect(a.sock.of('roundStart').length).toBeGreaterThan(1);
+      expect(a.sock.of('ghostEvent')).toHaveLength(during);
       const hauntA = a.sock.of('ghostEvent').filter((e) => e.forPlayer === a.id);
       const hauntB = b.sock.of('ghostEvent').filter((e) => e.forPlayer !== null);
       expect(hauntB).toEqual([]); // the player who voted right is never haunted
