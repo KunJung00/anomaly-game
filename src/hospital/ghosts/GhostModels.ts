@@ -1,9 +1,11 @@
 import { BoxGeometry, CircleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, TorusGeometry } from 'three';
 import type { BufferGeometry, Object3D } from 'three';
 import type { GhostId } from './GhostCatalog';
+import { GhostSculpt } from './GhostSculpts';
 
 /**
- * GhostModels — ten low-poly ghost figures, each with its own silhouette (LEVEL_DESIGN_MAP_002.md section 6.1 and 8).
+ * GhostModels — the ten ghosts. The detailed figures come from GhostSculpts; the low-poly figures built here are the
+ * fallback until those files have loaded. Ten low-poly ghost figures, each with its own silhouette (LEVEL_DESIGN_MAP_002.md section 6.1 and 8).
  * They are built from simple shapes in desaturated, pale or dark materials, so they match the hospital's look and
  * none of them is a recolour of another. A model is visual only: no collider, no physics body.
  *
@@ -250,6 +252,10 @@ export function createGhostModel(id: GhostId): GhostModel {
   const root = new Group();
   root.name = `ghost-${id}`;
   root.add(b.group);
+  const sculpt = new GhostSculpt(id, () => {
+    b.group.visible = false;
+  });
+  root.add(sculpt.root);
   for (const mesh of root.children) mesh.traverse((o) => { o.frustumCulled = true; });
 
   return {
@@ -260,13 +266,16 @@ export function createGhostModel(id: GhostId): GhostModel {
       const a = Math.min(1, Math.max(0, alpha));
       root.visible = a > 0.01;
       for (const m of b.materials) m.opacity = (b.base.get(m) ?? 1) * a;
+      sculpt.setAlpha(a);
     },
     animate(time: number, moving: boolean): void {
       for (const s of b.swing) s.node.rotation.x = moving ? Math.sin(time * 5 + s.phase) * s.amount : s.node.rotation.x * 0.9;
       if (!moving) b.group.rotation.z = Math.sin(time * 0.9) * 0.012;
+      sculpt.animate(time, moving, b.head.rotation.y);
     },
     dispose(): void {
       root.removeFromParent();
+      sculpt.dispose();
       b.geometries.forEach((g) => g.dispose());
       b.materials.forEach((m) => m.dispose());
     },

@@ -18,6 +18,7 @@ import { HospitalGame, LOCAL_PLAYER } from '../hospital/HospitalGame';
 import { GhostDirector } from '../hospital/ghosts/GhostDirector';
 import { EventAudio } from '../world/maps/abandoned-hospital/events/EventAudio';
 import { GHOST_BY_ID } from '../hospital/ghosts/GhostCatalog';
+import { preloadGhostSculpts } from '../hospital/ghosts/GhostSculpts';
 import type { GhostId } from '../hospital/ghosts/GhostCatalog';
 import { HospitalHud } from '../hospital/HospitalHud';
 import { HospitalMultiplayerSession } from '../hospital/HospitalMultiplayerSession';
@@ -340,6 +341,7 @@ export class Application {
       const eventAudio = new EventAudio(audio);
       const webgl = this.renderer.webgl;
       const scene = this.sceneManager.scene;
+      void preloadGhostSculpts((texture) => webgl.initTexture(texture));
       const reduceFlashing = (): boolean => {
         const v = settings.value.reduceFlashing;
         if (v === 'on') return true;
