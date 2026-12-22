@@ -378,6 +378,8 @@ export class MenuSystem {
     this.slider(panel, t('settings.sensitivity'), s.mouseSensitivity, sens.min, sens.max, 0.05, (v) => this.settings.update({ mouseSensitivity: v }), (v) => `${v.toFixed(2)}x`);
     const scale = SETTING_LIMITS.renderScale;
     this.slider(panel, t('settings.renderScale'), s.renderScale, scale.min, scale.max, 0.05, (v) => this.settings.update({ renderScale: v }), pct);
+    const bright = SETTING_LIMITS.brightness;
+    this.slider(panel, t('settings.brightness'), s.brightness, bright.min, bright.max, 0.05, (v) => this.settings.update({ brightness: v }), pct);
 
     const row = el('label', 'menu-row');
     row.appendChild(el('span', '', t('settings.quality')));

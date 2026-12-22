@@ -43,6 +43,15 @@ describe('settings', () => {
     expect(store.value.masterVolume).toBe(0.3);
   });
 
+  it('keeps the designed brightness by default, limits it and saves it', () => {
+    expect(DEFAULT_SETTINGS.brightness).toBe(0);
+    expect(sanitizeSettings({ brightness: -2 }).brightness).toBe(0);
+    expect(sanitizeSettings({ brightness: 50 }).brightness).toBe(1);
+    const storage = new MemStorage();
+    new SettingsStore(storage).update({ brightness: 0.4 });
+    expect(new SettingsStore(storage).value.brightness).toBe(0.4);
+  });
+
   it('reset restores defaults', () => {
     const store = new SettingsStore(new MemStorage());
     store.update({ sfxVolume: 0 });

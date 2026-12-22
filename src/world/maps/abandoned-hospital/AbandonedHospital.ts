@@ -64,6 +64,10 @@ export class AbandonedHospital implements GameMap {
     return areaNameAtPlan(x, -z);
   }
 
+  setBrightness(boost: number): void {
+    this.lighting.setBrightness(boost);
+  }
+
   update(elapsedSeconds: number): void {
     const dt = Math.min(0.1, Math.max(0, elapsedSeconds - this.lastElapsed));
     this.lastElapsed = elapsedSeconds;

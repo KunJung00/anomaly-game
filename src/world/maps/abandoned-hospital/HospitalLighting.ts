@@ -8,6 +8,10 @@ import type { HospitalMaterials } from './HospitalMaterials';
 
 /** Real point lights lent to the tubes nearest the player (a controlled number of dynamic lights). */
 export const LIGHT_POOL_SIZE = 6;
+/** Fill light everywhere, including the unlit rooms. */
+const AMBIENT_INTENSITY = 0.28;
+/** Ambient multiplier at the highest brightness setting: unlit corridors become readable, but stay dark. */
+const MAX_BRIGHTNESS = 8;
 const LIGHT_INTENSITY = 14;
 const LIGHT_DISTANCE = 10;
 const OFF_COLOR = new Color(0x15181a);
@@ -68,7 +72,7 @@ export class HospitalLighting {
 
   constructor(materials: HospitalMaterials) {
     this.root.name = 'AbandonedHospitalLighting';
-    this.ambient = new HemisphereLight(0x8fa3a8, 0x101214, 0.28);
+    this.ambient = new HemisphereLight(0x8fa3a8, 0x101214, AMBIENT_INTENSITY);
     this.root.add(this.ambient);
 
     const panel = new BoxGeometry(1.2, 0.05, 0.4);
@@ -89,6 +93,11 @@ export class HospitalLighting {
       this.pool.push({ light, fixture: -1, current: 0 });
     }
     this.buildLeaks(materials);
+  }
+
+  /** Player setting: raises the ambient fill only, from 0 (as designed) to 1; tubes and flashlight stay the same. */
+  setBrightness(boost: number): void {
+    this.ambient.intensity = AMBIENT_INTENSITY * (1 + (MAX_BRIGHTNESS - 1) * boost);
   }
 
   /** Make a room or corridor's lights flicker for `seconds`. */

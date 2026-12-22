@@ -19,5 +19,7 @@ export interface GameMap {
   update?(elapsedSeconds: number): void;
   /** Repaint text that is drawn on 3D objects after the language changed. */
   refreshLanguage?(): void;
+  /** Raise the map's ambient fill light (player setting): 0 = as designed, 1 = the most this map allows. */
+  setBrightness?(boost: number): void;
   dispose(): void;
 }

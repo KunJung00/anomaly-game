@@ -69,6 +69,7 @@ export const th: Record<TranslationKey, string> = {
   'settings.sfx': 'ระดับเสียงเอฟเฟกต์',
   'settings.sensitivity': 'ความไวเมาส์',
   'settings.renderScale': 'สเกลการเรนเดอร์',
+  'settings.brightness': 'เพิ่มความสว่าง (บริเวณมืด)',
   'settings.quality': 'คุณภาพกราฟิก',
   'settings.quality.low': 'ต่ำ',
   'settings.quality.medium': 'กลาง',

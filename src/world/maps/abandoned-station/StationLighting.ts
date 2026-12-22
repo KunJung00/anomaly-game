@@ -159,6 +159,11 @@ function flickerFactor(t: number, flicker: FlickerConfig): number {
   return 1;
 }
 
+const AMBIENT_INTENSITY = 1.1;
+const HEMISPHERE_INTENSITY = 0.5;
+/** Ambient multiplier at the highest brightness setting. */
+const MAX_BRIGHTNESS = 3;
+
 /**
  * StationLighting — ambient fill, per-area point lights (some flickering or
  * pulsing) and emissive ceiling fixtures drawn with one InstancedMesh per area.
@@ -169,8 +174,8 @@ export class StationLighting {
   private readonly areas: RuntimeArea[] = [];
   private readonly fixtureGeometry = new BoxGeometry(1, 0.08, 0.3);
   private readonly instanced: InstancedMesh[] = [];
-  private readonly ambient = new AmbientLight(0x2c3631, 1.1);
-  private readonly hemisphere = new HemisphereLight(0x4a5a52, 0x141614, 0.5);
+  private readonly ambient = new AmbientLight(0x2c3631, AMBIENT_INTENSITY);
+  private readonly hemisphere = new HemisphereLight(0x4a5a52, 0x141614, HEMISPHERE_INTENSITY);
 
   constructor() {
     this.root.name = 'StationLighting';
@@ -234,6 +239,13 @@ export class StationLighting {
 
   resetAmbientScales(): void {
     for (const a of this.areas) a.ambientScale = 1;
+  }
+
+  /** Player setting: raises the ambient fill only, from 0 (as designed) to 1. */
+  setBrightness(boost: number): void {
+    const scale = 1 + (MAX_BRIGHTNESS - 1) * boost;
+    this.ambient.intensity = AMBIENT_INTENSITY * scale;
+    this.hemisphere.intensity = HEMISPHERE_INTENSITY * scale;
   }
 
   update(elapsed: number): void {

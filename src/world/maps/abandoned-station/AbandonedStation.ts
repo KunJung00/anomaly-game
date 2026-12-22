@@ -38,6 +38,10 @@ export class AbandonedStation implements GameMap {
     this.props.refreshFaceTextures();
   }
 
+  setBrightness(boost: number): void {
+    this.lighting.setBrightness(boost);
+  }
+
   update(elapsedSeconds: number): void {
     this.lighting.update(elapsedSeconds);
   }

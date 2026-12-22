@@ -18,6 +18,8 @@ export interface Settings {
   graphicsQuality: GraphicsQuality;
   /** Fraction of the native resolution that is rendered (0.5 - 1). */
   renderScale: number;
+  /** Extra ambient light in dark areas (0 - 1); 0 is the designed look. */
+  brightness: number;
   /** Id from CharacterCatalog. */
   character: string;
   /** Interface language. */
@@ -41,6 +43,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mouseSensitivity: 1,
   graphicsQuality: 'high',
   renderScale: 1,
+  brightness: 0,
   character: DEFAULT_CHARACTER_ID,
   language: DEFAULT_LANGUAGE,
   jumpScares: 'normal',
@@ -54,6 +57,7 @@ export const SETTING_LIMITS = {
   volume: { min: 0, max: 1 },
   mouseSensitivity: { min: 0.25, max: 3 },
   renderScale: { min: 0.5, max: 1 },
+  brightness: { min: 0, max: 1 },
   scareVolume: { min: 0.2, max: 1 },
 } as const;
 
@@ -78,6 +82,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     mouseSensitivity: clamp(r.mouseSensitivity, SETTING_LIMITS.mouseSensitivity.min, SETTING_LIMITS.mouseSensitivity.max, DEFAULT_SETTINGS.mouseSensitivity),
     graphicsQuality: quality === 'low' || quality === 'medium' || quality === 'high' ? quality : DEFAULT_SETTINGS.graphicsQuality,
     renderScale: clamp(r.renderScale, SETTING_LIMITS.renderScale.min, SETTING_LIMITS.renderScale.max, DEFAULT_SETTINGS.renderScale),
+    brightness: clamp(r.brightness, SETTING_LIMITS.brightness.min, SETTING_LIMITS.brightness.max, DEFAULT_SETTINGS.brightness),
     character: sanitizeCharacterId(r.character),
     language: sanitizeLanguage(r.language),
     jumpScares: SCARE_LEVELS.includes(r.jumpScares as ScareLevel) ? (r.jumpScares as ScareLevel) : DEFAULT_SETTINGS.jumpScares,

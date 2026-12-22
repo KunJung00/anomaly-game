@@ -234,6 +234,7 @@ export class Application {
       audio.setScareLevel(s.sfxVolume * s.scareVolume);
       cameraController.sensitivityScale = s.mouseSensitivity;
       this.renderer.setResolution(QUALITY_PIXEL_RATIO[s.graphicsQuality], s.renderScale);
+      environment.setBrightness?.(s.brightness);
       player.model.setCharacter(s.character);
       setLanguage(s.language);
       if (s.language !== paintedLanguage) {

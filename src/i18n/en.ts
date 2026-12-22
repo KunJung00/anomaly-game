@@ -72,6 +72,7 @@ export const en = {
   'settings.sfx': 'Sound Effects Volume',
   'settings.sensitivity': 'Mouse Sensitivity',
   'settings.renderScale': 'Render Scale',
+  'settings.brightness': 'Extra Brightness (dark areas)',
   'settings.quality': 'Graphics Quality',
   'settings.quality.low': 'Low',
   'settings.quality.medium': 'Medium',
