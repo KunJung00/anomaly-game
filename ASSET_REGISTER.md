@@ -141,7 +141,7 @@ Rendered by `src/audio/hospital/HospitalSounds.ts` and played by `src/audio/Hosp
 | Id | Name | Used for |
 |---|---|---|
 | HBD_A to HBD_E | Zone beds (24 s loops) | A wind under doors and tube whine; B still air, almost a breath; C low electric drone; D pipes and a straining building; E deep pressure |
-| HBD_COMPRESSOR | Cold store compressor (12 s loop) | Cold Storage and Morgue, fades out about as far as SC2 |
+| HBD_COMPRESSOR | Cold store compressor (12 s loop) | Cold Storage and Morgue, heard from SC11, fades out about as far as SC9 |
 | HFX_METAL_GROAN, HFX_VENT_WIND, HFX_DRIPS, HFX_DRAG_ABOVE, HFX_PIPE_MOAN, HFX_SETTLE | Far sounds | One every 20 to 60 s, from a real room or corridor (or the floor above), never the same twice in a row |
 | HFT_TILE_1 to 5, HFT_CONCRETE_1 to 5 | Player footsteps | Zones A to C and corridors are tile, zones D and E concrete |
 | HGH_FACELESS, HGH_NURSE, HGH_PATIENT, HGH_LOST_CHILD, HGH_DOCTOR, HGH_REFLECTION, HGH_FORGOTTEN, HGH_CRAWLER, HGH_SURGEON, HGH_SILENT_PATIENT | One sound per ghost | `GhostCatalog.ts` (replaces the borrowed AMB sounds). The Lost Child's tune was written for this game. |
