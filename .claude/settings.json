@@ -1,0 +1,33 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(npm test 2>$null)",
+      "Bash(grep -iE \"rolldown|esbuild|playwright|puppeteer|^ws$\")",
+      "PowerShell(Set-Location -LiteralPath \"C:\\\\Users\\\\Bambam\\\\Downloads\\\\Anomaly Game\\\\anomaly-game\"; npm test -- --testTimeout=90000 2>$null | Select-Object -Last 12; npm run build 2>$null | Select-Object -Last 1; \"build exit $LASTEXITCODE\")",
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "PowerShell(Set-Location \"C:\\\\Users\\\\Bambam\\\\Downloads\\\\Anomaly Game\\\\anomaly-game\"; \\(Get-Location\\).Path; cmd /c \"cd /d \"\"C:\\\\Users\\\\Bambam\\\\Downloads\\\\Anomaly Game\\\\anomaly-game\"\" && npm test 2>&1\" | Select-Object -Last 90)",
+      "Bash(git check-ignore *)",
+      "Bash(xargs -d '\\\\n' ls -la)",
+      "Bash(git switch *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "PowerShell($c = Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue; if \\($c\\) { $c | ForEach-Object { Get-CimInstance Win32_Process -Filter \"ProcessId=$\\($_.OwningProcess\\)\" | Select-Object ProcessId, CreationDate, CommandLine | Format-List } } else { \"port 5173 free\" }; exit 0)",
+      "Bash(grep -rnE \"testTimeout|\\\\}, [0-9_]{4,}\\\\\\)\" tests)",
+      "Bash(sed -i \"s#from 'vite';#from 'vitest/config';#; s#^export default defineConfig\\({#&\\\\n  // Some tests render every sound or walk every path: up to about 35 s each on a busy machine \\(the default limit is 5 s\\).\\\\n  test: { testTimeout: 120_000 },#\" vite.config.ts)",
+      "Bash(sed -i '144s/fades out about as far as SC2/heard from SC11, fades out about as far as SC9/' ASSET_REGISTER.md)",
+      "Bash(grep -iE \"playwright|puppeteer|^ws$\")",
+      "PowerShell(cmd /c \"cd /d \"\"C:\\\\Users\\\\Bambam\\\\Downloads\\\\Anomaly Game\\\\anomaly-game\"\" && npm run dev 2>&1\")",
+      "Bash(sed -i '403s/a corridor mixes the zones on its two sides\\\\./a corridor mixes the zones around it, except zone E, which is heard only from inside the restricted wing \\(its rooms and SC8 to SC11\\)./' LEVEL_DESIGN_MAP_002.md; git diff --stat 2>/dev/null; sed -n 403p LEVEL_DESIGN_MAP_002.md)",
+      "Bash(git log *)",
+      "Bash(npx --no-install wrangler whoami)",
+      "PowerShell(git config core.autocrlf)",
+      "Bash(git branch *)"
+    ],
+    "additionalDirectories": [
+      "c:\\Users\\Bambam\\Downloads\\Anomaly Game\\anomaly-game"
+    ]
+  }
+}
