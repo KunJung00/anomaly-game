@@ -79,6 +79,20 @@ Zone E is entered in two places only: SC12 to SC8 (north) and MC1 to SC10 (south
 - The building is not a full rectangle: everything outside the rooms and corridors above, and the courtyard, is not playable.
 - Outside the building footprint: exterior ground, trees, and parked objects are background only and must not be walkable.
 
+### 3.6 Open rooms per round
+
+**[Approved 2026-12-22]** Each round opens only some of the rooms, at random, and the number depends on how many players there are. It keeps a round without an anomaly from taking too long. **[Decided]** The numbers and rules below; logic in `HospitalAccess.ts`, doors in `HospitalLocks.ts`.
+
+| Players | 1 | 2 | 3 | 4 |
+|---|---|---|---|---|
+| Open rooms (of 28, without the lobby and entrance) | 8 | 12 | 16 | 20 |
+
+- The lobby and all corridors are always open. So are the elevator's room and, when Cold Storage is open, the Morgue in front of it.
+- Closed rooms have shut doors with planks across them. They never hold the anomaly or a ghost. The HUD shows how many rooms are open.
+- **The open rooms never hint at the answer.** The anomaly is picked first, with the same chances as before, and a room where it can be found is opened. A round without an anomaly does the same for one it only pretends to have.
+- In multiplayer the server picks the rooms, from the players connected when the round starts.
+- Estimated route through the middle of every open room to the elevator (straight steps on a 1 m grid, players splitting up): 1 player about 370 m instead of 680 m; 2 to 4 players about 250 to 300 m each. Not yet timed in real play.
+
 ---
 
 ## 4. Spawn points
@@ -377,7 +391,7 @@ Never explain the story directly.
 ## 12. Implementation status (Phases 2 to 7)
 
 Run it with `npm run dev` and choose MAP_002 on the Play or Multiplayer screen (or open `?map=hospital`). The menu, HUD, intro, room names and anomaly names are in English and Thai. Useful extras: `&markers=1` (draw the elevator and spawn markers),
-`&seed=N` (rules seed), `&ghostSeed=N` (ghost events), `&test=1` (exposes `window.__hospital` for scripted checks).
+`&seed=N` (rules seed), `&rooms=N` (open rooms per round, one player only), `&ghostSeed=N` (ghost events), `&test=1` (exposes `window.__hospital` for scripted checks).
 Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vote, Enter restart after a finished session.
 
 ### 12.1 What exists
@@ -396,7 +410,7 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 - **Elevator shape:** a freestanding 2.4 x 2.4 m cab inside the room at the approved spot, door facing the room's entrance.
 - **Vote timer:** the 15 s starts at the first vote. When every player has voted, at most 3 s remain (so a solo player is not kept waiting). Votes can change until it ends.
 - **Haunt after a tie:** a ghost stands in the elevator cab, just beside the player's line of sight, about 2.5 s into the result screen, for 6 s (near the player if they left the cab). Only that player sees it; it never changes the result.
-- **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. They never block anyone (ghosts no longer swing them, section 6.4).
+- **Doors:** every room-to-corridor doorway of an open room has two ajar leaves with no collider. They never block anyone; only the boarded-up doors of closed rooms do, section 3.6 (ghosts no longer swing them, section 6.4).
 - **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21; the ten ghosts were added on 2026-12-22 (section 6.2).
 - **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
 - **Sounds:** silence is the frightening part, so everything except the anomaly events is quiet, far away and hard to place.
@@ -424,7 +438,7 @@ one shadow-casting light (the flashlight spot). Ghost models are pooled. If a re
 A room plays one map, chosen when it is created: a page opened with `?map=hospital` creates MAP_002 rooms, a page without it creates
 MAP_001 rooms. A page that joins a room of the other map leaves at once with a message (`error.wrongMap`), so nobody sits in a room
 they cannot play. `welcome.mapId` already carried the map; the protocol gained `vote`, `elevatorDoor`, `voteState`, `ghostEvent`
-and optional fields on `roundStart` (`elevator`) and `feedback` (`tie`, `nextInMs`). Details are in `MULTIPLAYER_SPECIFICATION.md`.
+and optional fields on `roundStart` (`elevator`, `openRooms`) and `feedback` (`tie`, `nextInMs`). Details are in `MULTIPLAYER_SPECIFICATION.md`.
 
 | Part | Server decides | Each client does |
 |---|---|---|

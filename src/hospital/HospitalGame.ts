@@ -7,6 +7,7 @@ import type { Feedback } from '../gameplay/RoundManager';
 import type { GameRules } from '../gameplay/GameRules';
 import type { InputManager } from '../input/InputManager';
 import type { AbandonedHospital } from '../world/maps/abandoned-hospital/AbandonedHospital';
+import { openRoomCount, pickFocus, pickOpenRooms } from '../world/maps/abandoned-hospital/HospitalAccess';
 import { HOSPITAL_ANOMALIES, HOSPITAL_BEHAVIORS } from '../world/maps/abandoned-hospital/HospitalAnomalies';
 import { pickElevator } from './elevator/ElevatorSpawn';
 import { ElevatorVote, hauntTargets } from './elevator/ElevatorVote';
@@ -48,17 +49,21 @@ export class HospitalGame {
   private readonly rules: GameRules;
   private readonly hud: HospitalHud;
   private readonly hauntRng: Rng;
+  private readonly focusRng: Rng;
+  private readonly roomCount: number;
   private phase: Phase = 'exploring';
   private vote: ElevatorVote | null = null;
   private lastResult: { feedback: Feedback; tie: boolean } | null = null;
   private countdown = 0;
   private closeRequested = false;
 
-  constructor(parent: HTMLElement, map: AbandonedHospital, rules: GameRules, hooks: HospitalGameHooks) {
+  constructor(parent: HTMLElement, map: AbandonedHospital, rules: GameRules, hooks: HospitalGameHooks, roomCount = openRoomCount(1)) {
     this.map = map;
     this.hooks = hooks;
     this.rules = rules;
+    this.roomCount = roomCount;
     this.hud = new HospitalHud(parent);
+    this.focusRng = createRng((rules.seed ^ 0x85ebca6b) >>> 0);
     this.hauntRng = createRng((rules.seed ^ 0x2545f491) >>> 0);
     this.anomalies = new AnomalyManager(HOSPITAL_ANOMALIES, map.targets, HOSPITAL_BEHAVIORS, null);
     const spawner = new AnomalySpawner(HOSPITAL_ANOMALIES, this.anomalies, createRng((rules.seed ^ 0x9e3779b9) >>> 0));
@@ -95,6 +100,7 @@ export class HospitalGame {
       const near = elevator.isNearDoor(plan.x, plan.y);
       if (!inside && near && elevator.door.state === 'closed' && input.wasPressed('interact')) elevator.openDoors();
       if (!inside && near && elevator.door.state === 'closed') prompt = t('hosp.openElevator');
+      else if (!inside && this.map.locks.isNear(plan.x, plan.y)) prompt = t('hosp.locked');
       if (inside && this.vote) {
         if (input.wasPressed('decideAnomaly')) this.castVote(1);
         else if (input.wasPressed('decideNormal')) this.castVote(2);
@@ -138,7 +144,12 @@ export class HospitalGame {
     this.vote = new ElevatorVote([LOCAL_PLAYER]);
     this.lastResult = null;
     this.closeRequested = false;
-    this.map.elevator.setActive(pickElevator(this.rules.seed, state.roundNumber));
+    const elevator = pickElevator(this.rules.seed, state.roundNumber);
+    this.map.elevator.setActive(elevator);
+    // A normal round opens its rooms around an anomaly it does not have, so the rooms never hint at the answer.
+    const anomaly = HOSPITAL_ANOMALIES.find((d) => d.id === this.rounds.currentAnomalyId);
+    const focus = anomaly ?? pickFocus(HOSPITAL_ANOMALIES, state.progress + 1, this.focusRng);
+    this.map.setOpenRooms(pickOpenRooms({ seed: this.rules.seed, roundNumber: state.roundNumber, rooms: this.roomCount, elevator, focus }));
     this.hooks.teleportPlayerToSpawn();
     this.hooks.roundStarted?.(state.roundNumber);
   }
@@ -172,6 +183,7 @@ export class HospitalGame {
       totalRounds: s.totalRounds,
       lives: s.lives,
       areaName: this.map.areaNameAt(plan.x, -plan.y),
+      openRooms: this.map.openRooms.size,
       prompt,
       vote: v && this.map.elevator.isInside(plan.x, plan.y)
         ? { open: true, secondsLeft: v.remaining, total: 1, floor1: tally?.floor1 ?? 0, floor2: tally?.floor2 ?? 0, mine: v.voteOf(LOCAL_PLAYER) }

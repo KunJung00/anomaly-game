@@ -25,6 +25,7 @@ import { HospitalMultiplayerSession } from '../hospital/HospitalMultiplayerSessi
 import { playerSpawnAt } from '../world/maps/abandoned-hospital/HospitalLayout';
 import { cabHauntSpot } from '../hospital/elevator/ElevatorSpawn';
 import type { ElevatorId } from '../hospital/elevator/ElevatorSpawn';
+import { isSpaceOpen } from '../world/maps/abandoned-hospital/HospitalAccess';
 import { DEFAULT_RULES, validateRules } from '../gameplay/GameRules';
 import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
@@ -190,7 +191,7 @@ export class Application {
           this.soundscape?.resetRound();
         },
         buttonPressed: () => this.soundscape?.button(),
-      });
+      }, roomsFromUrl(new URLSearchParams(window.location.search)));
       // Test hook (only with ?test=1), like the MAP_001 hooks below.
       if (new URLSearchParams(window.location.search).get('test') === '1') {
         (window as unknown as Record<string, unknown>).__hospital = { game: this.hospitalGame, map: environment, events: environment.events, player, flashlight: this.flashlight, camera: cameraController };
@@ -343,6 +344,7 @@ export class Application {
         observer: () => ({ x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw, beamLevel: light.level }),
         localPlayerId: () => (this.hospitalMulti ? (this.session?.rooms?.state.playerId ?? LOCAL_PLAYER) : LOCAL_PLAYER),
         roundGhost: () => hospital.ghostPresence.current,
+        isOpen: (spaceId) => isSpaceOpen(hospital.openRooms, spaceId),
         hauntSpot: () => cabHauntSpot(hospital.elevator.activeId, player.position.x, -player.position.z, -cameraController.yaw),
         exploring: () => game.currentPhase === 'exploring',
         seed: (new URLSearchParams(window.location.search).get('ghostSeed') ? Number(new URLSearchParams(window.location.search).get('ghostSeed')) : Math.floor(Math.random() * 0x100000000)) >>> 0,
@@ -564,6 +566,9 @@ export class Application {
                 hospital.elevator.setActive(id as ElevatorId);
                 this.soundscape?.resetRound();
               },
+              setOpenRooms: (ids) => hospital.setOpenRooms(new Set(ids)),
+              openRooms: () => hospital.openRooms.size,
+              nearLockedDoor: () => hospital.locks.isNear(player.position.x, -player.position.z),
               setDoor: (open) => (open ? hospital.elevator.openDoors() : hospital.elevator.closeDoors()),
               setButtons: (floor) => hospital.elevator.setButtons(floor),
               doorState: () => hospital.elevator.door.state,
@@ -871,6 +876,12 @@ function safeStorage(): KeyValueStorage | null {
 }
 
 /** Optional QA overrides: ?seed=, ?rounds=, ?lives=, ?chance= (0-1). Invalid values are ignored. */
+/** `?rooms=N` (tests and playtests): open N rooms per round on MAP_002 instead of the number for one player. */
+function roomsFromUrl(params: URLSearchParams): number | undefined {
+  const rooms = Number(params.get('rooms'));
+  return Number.isInteger(rooms) && rooms > 0 ? rooms : undefined;
+}
+
 function rulesFromUrl(params: URLSearchParams): GameRules {
   const rules: GameRules = { ...DEFAULT_RULES };
   const number = (key: string): number | null => {

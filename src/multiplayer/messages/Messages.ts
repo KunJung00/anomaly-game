@@ -76,6 +76,8 @@ export interface RoundStartMessage {
   revision: number;
   /** MAP_002 only: which elevator exists this round (ELEV-A to ELEV-D). */
   elevator?: string;
+  /** MAP_002 only: the rooms that are open this round; the others are boarded up. Chosen the same way with and without an anomaly. */
+  openRooms?: string[];
   /** Exactly one change in every round (a real anomaly or a decoy), so the shape never tells the answer. */
   world: WorldChange[];
 }

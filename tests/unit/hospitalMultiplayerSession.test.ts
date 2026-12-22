@@ -21,7 +21,7 @@ function make(me = 'p2') {
     resets: 0,
     teleports: [] as number[][],
   };
-  const state = { inside: false, near: false, door: 'closed' as 'closed' | 'open' };
+  const state = { openRooms: [] as string[], nearLocked: false, inside: false, near: false, door: 'closed' as 'closed' | 'open' };
   const hooks: HospitalSessionHooks = {
     teleportToSpawn: (i) => log.spawns.push(i),
     teleportTo: (x, y, z) => log.teleports.push([x, y, z]),
@@ -37,6 +37,11 @@ function make(me = 'p2') {
     totalRounds: () => 3,
     startingLives: () => 2,
     setElevator: (id) => log.elevators.push(id),
+    setOpenRooms: (ids) => {
+      state.openRooms = [...ids];
+    },
+    openRooms: () => state.openRooms.length,
+    nearLockedDoor: () => state.nearLocked,
     setDoor: (open) => log.doors.push(open),
     setButtons: (f) => log.buttons.push(f),
     doorState: () => state.door,
@@ -81,6 +86,16 @@ describe('HospitalMultiplayerSession', () => {
     expect(log.spawns).toEqual([1]); // p2 is the second player
     expect(log.cancelled).toBe(1);
     expect(session.currentRoundId).toBe(1);
+  });
+
+  it('opens the rooms the server names, and explains a boarded-up door', () => {
+    const { session, state } = make();
+    session.handle({ ...(roundStart(1) as Extract<ServerMessage, { type: 'roundStart' }>), openRooms: ['MORGUE', 'RECEPTION'] });
+    expect(state.openRooms).toEqual(['MORGUE', 'RECEPTION']);
+    expect(session.view().openRooms).toBe(2);
+    expect(session.view().prompt).toBeNull();
+    state.nearLocked = true;
+    expect(session.view().prompt).not.toBeNull();
   });
 
   it('a respawned anomaly (same round, new revision) re-applies the world without moving anybody', () => {

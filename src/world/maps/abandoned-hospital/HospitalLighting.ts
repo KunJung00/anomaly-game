@@ -1,7 +1,6 @@
 import { BoxGeometry, Color, Group, HemisphereLight, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight } from 'three';
 import type { BufferGeometry } from 'three';
-import { CORRIDORS, COURTYARD_RING, DOORS, ROOMS, WALL_HEIGHT } from './HospitalLayout';
-import type { Rect } from './HospitalLayout';
+import { CORRIDORS, COURTYARD_RING, DOORS, spaceIdAt, WALL_HEIGHT } from './HospitalLayout';
 import { FIXTURES, flickerFactor, LIGHT_COLOR } from './HospitalLightingPlan';
 import type { Fixture } from './HospitalLightingPlan';
 import type { HospitalMaterials } from './HospitalMaterials';
@@ -42,15 +41,6 @@ interface Override {
   until: number;
 }
 
-const rectHas = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
-
-/** Id of the room or corridor under a plan position, or null. */
-export function spaceIdAt(x: number, y: number): string | null {
-  const room = ROOMS.find((r) => rectHas(r.rect, x, y));
-  if (room) return room.id === 'MAIN_ENTRANCE' ? 'MAIN_LOBBY' : room.id;
-  return CORRIDORS.find((c) => rectHas(c.rect, x, y))?.id ?? null;
-}
-
 /**
  * HospitalLighting — ceiling tubes (emissive panels), a small pool of real point lights that follows the
  * player, light leaking out of lit rooms through their doors, and hooks for light events.
@@ -69,6 +59,7 @@ export class HospitalLighting {
   private readonly materials: MeshBasicMaterial[] = [];
   private readonly ambient: HemisphereLight;
   private elapsed = 0;
+  private leaksFrom: (spaceId: string) => boolean = () => true;
 
   constructor(materials: HospitalMaterials) {
     this.root.name = 'AbandonedHospitalLighting';
@@ -98,6 +89,11 @@ export class HospitalLighting {
   /** Player setting: raises the ambient fill only, from 0 (as designed) to 1; tubes and flashlight stay the same. */
   setBrightness(boost: number): void {
     this.ambient.intensity = AMBIENT_INTENSITY * (1 + (MAX_BRIGHTNESS - 1) * boost);
+  }
+
+  /** Light only leaks out of rooms whose doors are open. */
+  setLeaks(from: (spaceId: string) => boolean): void {
+    this.leaksFrom = from;
   }
 
   /** Make a room or corridor's lights flicker for `seconds`. */
@@ -145,7 +141,7 @@ export class HospitalLighting {
       p.light.intensity = p.current;
     }
     for (const [space, meshes] of this.leaks) {
-      const lit = this.levelOf(space) > 0.3;
+      const lit = this.leaksFrom(space) && this.levelOf(space) > 0.3;
       for (const m of meshes) m.visible = lit;
     }
   }

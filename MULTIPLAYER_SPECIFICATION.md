@@ -168,7 +168,7 @@ accepted position is inside the cab of this round's elevator) and `elevatorDoor 
 
 New server messages: `voteState { roundId, floor1, floor2, none, remainingMs, voted[] }` (counts and who has voted, never the choices),
 `elevatorDoor { roundId, open }`, and `ghostEvent { roundId, instanceId, ghostId, spaceId, x, y, yaw, seed, durationSec, range, forPlayer,
-startInMs, elapsedMs }`. A haunt has `forPlayer` set and is sent to that player only. `roundStart` carries `elevator` and `feedback` carries
+startInMs, elapsedMs }`. A haunt has `forPlayer` set and is sent to that player only. `roundStart` carries `elevator` and `openRooms` (the rooms open this round; it never hints at the answer) and `feedback` carries
 `tie` and `nextInMs`. None of these messages contains an anomaly id before the decision.
 
 Rules: majority of the votes decides; a tie or no votes records floor 1; the vote lasts 15 s from the first vote (3 s once everybody has

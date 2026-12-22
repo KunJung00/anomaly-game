@@ -1,9 +1,8 @@
 import { BoxGeometry, Group, Mesh } from 'three';
 import type { BufferGeometry, Material } from 'three';
-import { CORRIDORS, DOOR_HEIGHT, DOORS } from './HospitalLayout';
+import { CORRIDORS, DOOR_HEIGHT, DOORS, spaceIdAt } from './HospitalLayout';
 import type { DoorDef } from './HospitalLayout';
 import { hashUnit } from './HospitalLightingPlan';
-import { spaceIdAt } from './HospitalLighting';
 
 /** Leaves stand ajar, nearly flat against the wall, so the opening stays clear. */
 const AJAR_MIN = 1.2; // radians from closed (about 70 degrees)
@@ -17,6 +16,7 @@ interface Leaf {
   /** +1 or -1: which way the leaf opens. */
   readonly side: number;
   readonly ajar: number;
+  readonly door: DoorDef;
   /** Seconds left in a ghost-made swing (0 = at rest). */
   swing: number;
   swingLength: number;
@@ -47,6 +47,11 @@ export class HospitalDoors {
       leaf.swing = seconds;
       leaf.swingLength = seconds;
     }
+  }
+
+  /** Hide the ajar leaves of the doors that are boarded up (HospitalLocks shows those shut). */
+  hideWhere(locked: (door: DoorDef) => boolean): void {
+    for (const list of this.leaves.values()) for (const leaf of list) leaf.pivot.visible = !locked(leaf.door);
   }
 
   update(dt: number): void {
@@ -99,7 +104,7 @@ export class HospitalDoors {
       const ajar = AJAR_MIN + hashUnit(index * 31 + n * 7 + 1) * (AJAR_MAX - AJAR_MIN);
       const side = (door.orient === 'h' ? 1 : -1) * intoRoom * (hinge > 0 ? 1 : -1) * -1;
       this.root.add(pivot);
-      const record: Leaf = { pivot, side, ajar, swing: 0, swingLength: 1 };
+      const record: Leaf = { pivot, side, ajar, door, swing: 0, swingLength: 1 };
       const list = this.leaves.get(room);
       if (list) list.push(record);
       else this.leaves.set(room, [record]);

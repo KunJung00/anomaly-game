@@ -34,7 +34,7 @@ export interface HospitalEventDef {
   /** English name (Thai names live in the i18n tables). */
   readonly name: string;
   readonly zone: ZoneId;
-  /** Room or corridor id (HospitalLighting.spaceIdAt) the trigger watches. */
+  /** Room or corridor id (HospitalLayout.spaceIdAt) the trigger watches. */
   readonly space: string;
   /** Plan position of the thing that moves: where the player must look, and where its sound comes from. */
   readonly x: number;

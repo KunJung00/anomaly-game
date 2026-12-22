@@ -34,6 +34,8 @@ export interface GhostDirectorDeps {
   external?: boolean;
   /** The ghost that haunts this round, or null (then no ghost appears). */
   roundGhost(): GhostId | null;
+  /** Whether a room is open in this round (all are when absent). */
+  isOpen?(spaceId: string): boolean;
   /** Where a haunt stands: in the elevator cab with the player, or null when the player is not in it. */
   hauntSpot?(): HauntSpot | null;
   /** The round is in its exploring phase (events only start then; haunts only outside it). */
@@ -132,7 +134,7 @@ export class GhostDirector {
   haunt(playerId: string): void {
     if (this.external || playerId !== this.localId) return; // only that client plays it; in multiplayer the server decides
     const o = this.deps.observer();
-    const event = this.scheduler.haunt({ id: playerId, x: o.x, y: o.y }, this.deps.hauntSpot?.() ?? null);
+    const event = this.scheduler.haunt({ id: playerId, x: o.x, y: o.y }, this.deps.hauntSpot?.() ?? null, this.deps.isOpen);
     if (event) this.start(event);
   }
 
@@ -175,7 +177,7 @@ export class GhostDirector {
       }
     }
     if (!this.external && exploring) {
-      const event = this.scheduler.update(dt, { exploring: true, ghostId: this.deps.roundGhost(), players: [{ id: this.localId, x: obs.x, y: obs.y }] });
+      const event = this.scheduler.update(dt, { exploring: true, ghostId: this.deps.roundGhost(), players: [{ id: this.localId, x: obs.x, y: obs.y }], isOpen: this.deps.isOpen });
       if (event) this.start(event);
     } else if (!exploring) {
       for (const r of this.running) if (r.actor.event.forPlayer === null) r.actor.dismiss();

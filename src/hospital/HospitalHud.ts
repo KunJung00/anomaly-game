@@ -9,6 +9,8 @@ export interface HospitalHudView {
   lives: number;
   /** Where the player is (room name) or null. */
   areaName: string | null;
+  /** How many rooms are open in this round. */
+  openRooms: number;
   /** Short prompt for the thing the player can do right now (null = none). */
   prompt: string | null;
   vote: { open: boolean; secondsLeft: number | null; total: number; floor1: number; floor2: number; mine: Floor | null } | null;
@@ -64,7 +66,7 @@ export class HospitalHud {
 
   update(view: HospitalHudView): void {
     const hearts = '\u2665'.repeat(Math.max(0, view.lives));
-    const status = t('hosp.status', { round: view.roundNumber, progress: view.progress, total: view.totalRounds, hearts });
+    const status = t('hosp.status', { round: view.roundNumber, progress: view.progress, total: view.totalRounds, hearts, rooms: view.openRooms });
     this.status.textContent = view.areaName ? `${status} \u00b7 ${areaLabel(view.areaName)}` : status;
 
     this.prompt.style.display = view.prompt ? '' : 'none';

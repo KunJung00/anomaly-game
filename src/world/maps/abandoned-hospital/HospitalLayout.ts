@@ -308,6 +308,15 @@ export function areaNameAtPlan(x: number, y: number): string | null {
   return CORRIDORS.find((c) => inside(c.rect))?.name ?? null;
 }
 
+const rectHas = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
+
+/** Id of the room or corridor under a plan position, or null. */
+export function spaceIdAt(x: number, y: number): string | null {
+  const room = ROOMS.find((r) => rectHas(r.rect, x, y));
+  if (room) return room.id === 'MAIN_ENTRANCE' ? 'MAIN_LOBBY' : room.id;
+  return CORRIDORS.find((c) => rectHas(c.rect, x, y))?.id ?? null;
+}
+
 /** Player spawn in plan coordinates (P1, the south-east corner of Main Lobby). */
 export const PLAYER_SPAWN_PLAN = PLAYER_SPAWNS[0];
 

@@ -9,11 +9,13 @@ import { ElevatorVote, hauntTargets } from '../hospital/elevator/ElevatorVote';
 import type { Floor, VoteOutcome } from '../hospital/elevator/ElevatorVote';
 import { pickElevator } from '../hospital/elevator/ElevatorSpawn';
 import type { ElevatorId } from '../hospital/elevator/ElevatorSpawn';
+import { anomalyReachable, isSpaceOpen, openRoomCount, pickFocus, pickOpenRooms } from '../world/maps/abandoned-hospital/HospitalAccess';
+import type { OpenRooms } from '../world/maps/abandoned-hospital/HospitalAccess';
 import { HOSPITAL_ANOMALIES } from '../world/maps/abandoned-hospital/HospitalAnomalies';
 import { anomalyChange, decoyChange } from '../world/maps/abandoned-hospital/HospitalPatches';
 import { MAX_RESPAWNS } from './MultiplayerGame';
 import type { GameResult } from './MultiplayerGame';
-import type { RoundStartMessage, WorldChange } from './messages/Messages';
+import type { RoundStartMessage } from './messages/Messages';
 
 export interface HospitalTimeouts {
   /** With fewer than 2 connected players for this long, the game ends as abandoned. */
@@ -63,10 +65,12 @@ export class HospitalMultiplayerGame {
 
   private vote: ElevatorVote;
   private elevatorId: ElevatorId;
+  /** Null only while a new round picks its anomaly: the rooms are chosen after it. */
+  private openRooms: OpenRooms | null = null;
   private revision = 0;
   private respawns = 0;
   private excluded = new Set<string>();
-  private decoy: { key: string; change: WorldChange } | null = null;
+  private decoy: { key: string; def: AnomalyDefinition } | null = null;
   private failureReports = new Set<string>();
   private lowSince: number | null = null;
   private abandoned = false;
@@ -92,6 +96,7 @@ export class HospitalMultiplayerGame {
       {
         reset: () => {
           this.excluded = new Set();
+          this.openRooms = null;
           return { ok: true };
         },
         spawn: (stage) => this.pick(stage),
@@ -141,6 +146,11 @@ export class HospitalMultiplayerGame {
     return this.rounds.currentAnomalyId;
   }
 
+  /** Whether a room or corridor can be entered this round. */
+  isOpen(spaceId: string): boolean {
+    return this.openRooms === null || isSpaceOpen(this.openRooms, spaceId);
+  }
+
   /** Players to haunt while the result is shown. Returns them once. */
   takeHaunts(): string[] {
     const list = this.pendingHaunts;
@@ -152,8 +162,8 @@ export class HospitalMultiplayerGame {
   roundStart(): RoundStartMessage {
     const id = this.rounds.currentAnomalyId;
     const def = id ? this.definitions.find((d) => d.id === id) : undefined;
-    const change = def ? anomalyChange(def) : this.decoyForRound();
-    return { v: 1, type: 'roundStart', roundId: this.roundId, roundNumber: this.roundId, revision: this.revision, elevator: this.elevatorId, world: [change] };
+    const change = def ? anomalyChange(def) : decoyChange(this.decoyForRound().targetId);
+    return { v: 1, type: 'roundStart', roundId: this.roundId, roundNumber: this.roundId, revision: this.revision, elevator: this.elevatorId, openRooms: [...(this.openRooms ?? [])], world: [change] };
   }
 
   /** The vote as everybody may see it: counts and who has voted, never what each player chose. */
@@ -247,6 +257,9 @@ export class HospitalMultiplayerGame {
     this.failureReports = new Set();
     this.nextRoundAt = null;
     this.elevatorId = pickElevator(this.rules.seed, this.roundId);
+    // The real anomaly or the decoy: both open the rooms in the same way, so the rooms never hint at the answer.
+    const focus = this.definitions.find((d) => d.id === this.rounds.currentAnomalyId) ?? this.decoyForRound();
+    this.openRooms = pickOpenRooms({ seed: this.rules.seed, roundNumber: this.roundId, rooms: openRoomCount(this.connected.size), elevator: this.elevatorId, focus });
     this.vote = new ElevatorVote([...this.connected]);
   }
 
@@ -278,29 +291,23 @@ export class HospitalMultiplayerGame {
     this.nextRoundAt = this.rounds.publicState.phase === 'finished' ? null : now + this.timeouts.resultMs;
   }
 
-  private decoyForRound(): WorldChange {
+  /** What a round without an anomaly pretends to have: it shapes the message and the open rooms like a real one. */
+  private decoyForRound(): AnomalyDefinition {
     const key = `${this.roundId}:${this.revision}`;
     if (this.decoy?.key !== key) {
-      const stage = this.rounds.publicState.progress + 1;
-      const pool = this.definitions.filter((d) => d.enabled && d.multiplayerSupported && stage >= d.minRound && (d.maxRound === null || stage <= d.maxRound));
-      const from = pool.length > 0 ? pool : this.definitions;
-      const total = from.reduce((sum, d) => sum + d.spawnWeight, 0);
-      let roll = this.decoyRng.next() * total;
-      let chosen = from[from.length - 1] as AnomalyDefinition;
-      for (const d of from) {
-        roll -= d.spawnWeight;
-        if (roll < 0) {
-          chosen = d;
-          break;
-        }
-      }
-      this.decoy = { key, change: decoyChange(chosen.targetId) };
+      const reachable = this.definitions.filter((d) => this.isReachable(d));
+      this.decoy = { key, def: pickFocus(reachable.length > 0 ? reachable : this.definitions, this.rounds.publicState.progress + 1, this.decoyRng) };
     }
-    return (this.decoy as { key: string; change: WorldChange }).change;
+    return this.decoy.def;
+  }
+
+  /** When an anomaly is replaced during a round, the new one must fit the rooms that are open already. */
+  private isReachable(def: AnomalyDefinition): boolean {
+    return this.openRooms === null || anomalyReachable(def, this.openRooms);
   }
 
   private pick(stage: number): { ok: true; anomalyId: string } | { ok: false; reason: string } {
-    const pool = this.definitions.filter((d) => d.enabled && d.multiplayerSupported && stage >= d.minRound && (d.maxRound === null || stage <= d.maxRound) && !this.excluded.has(d.id));
+    const pool = this.definitions.filter((d) => d.enabled && d.multiplayerSupported && stage >= d.minRound && (d.maxRound === null || stage <= d.maxRound) && !this.excluded.has(d.id) && this.isReachable(d));
     if (pool.length === 0) return { ok: false, reason: `no anomaly available for stage ${stage}` };
     const total = pool.reduce((sum, d) => sum + d.spawnWeight, 0);
     let roll = this.pickRng.next() * total;

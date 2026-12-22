@@ -58,11 +58,11 @@ The default map is MAP_001 (Abandoned Underground Station). Open `/?map=hospital
 
 **Playing (single player, MAP_001):** explore, look for anything out of place, walk to the Exit Gate (area H) and press **1** (something is wrong) or **2** (everything is normal). Enter continues after the result. Rules (rounds, lives, anomaly chance, failure consequence) are in `src/gameplay/GameRules.ts`.
 
-**Playing (single player, MAP_002):** explore with the flashlight (F taps it when it fails), find the round's elevator, press **E** to open it, step inside and press **1** (anomaly found) or **2** (no anomaly). The next round starts by itself after the result.
+**Playing (single player, MAP_002):** explore the open rooms with the flashlight (F taps it when it fails; boarded-up rooms are not part of the round), find the round's elevator, press **E** to open it, step inside and press **1** (anomaly found) or **2** (no anomaly). The next round starts by itself after the result.
 
 **Multiplayer (local):** build with `npm run build`, run `npm run server` (Cloudflare Worker + Durable Object on port 8787, serves the game and the API), open `http://localhost:8787`. For Vite development run `npm run dev` and `npm run server` together (Vite proxies `/api` and `/ws`). Create a room in one browser tab, join with the code in another, everyone presses Ready, the host presses Start, then everybody presses Enter Game. On MAP_001 decisions are made by all players at the Exit Gate; the team is right when more than half are right. On MAP_002 the team votes in the elevator; the majority decides, and a tie or no votes counts as **1**.
 
-QA URL options: `?seed=N`, `?rounds=N`, `?lives=N`, `?chance=0..1`; `?test=1` exposes `window.__anomalyGame` (MAP_001) or `window.__hospital` (MAP_002) for automated checks (it reveals the answer, do not use it for normal play).
+QA URL options: `?seed=N`, `?rounds=N`, `?lives=N`, `?chance=0..1`, `?rooms=N` (MAP_002, one player); `?test=1` exposes `window.__anomalyGame` (MAP_001) or `window.__hospital` (MAP_002) for automated checks (it reveals the answer, do not use it for normal play).
 
 See `LEVEL_DESIGN_MAP_001.md` and `LEVEL_DESIGN_MAP_002.md` for the floor plans and `IMPLEMENTATION_PROGRESS.md` for status.
 

@@ -28,6 +28,10 @@ export interface HospitalSessionHooks {
   startingLives(): number;
   /** Move the one elevator to this round's place and shut its door. */
   setElevator(id: string): void;
+  /** Open these rooms and board up the others. */
+  setOpenRooms(ids: readonly string[]): void;
+  openRooms(): number;
+  nearLockedDoor(): boolean;
   setDoor(open: boolean): void;
   setButtons(floor: Floor | null): void;
   doorState(): 'closed' | 'opening' | 'open' | 'closing';
@@ -130,6 +134,7 @@ export class HospitalMultiplayerSession {
           this.hooks.cancelGhosts();
           this.hooks.setButtons(null);
           if (m.elevator) this.hooks.setElevator(m.elevator);
+          if (m.openRooms) this.hooks.setOpenRooms(m.openRooms);
           this.hooks.teleportToSpawn(this.myIndex());
         }
         this.applyWorld(m);
@@ -218,6 +223,7 @@ export class HospitalMultiplayerSession {
     if (this.phase === 'exploring') {
       if (!inside && this.hooks.nearDoor() && this.hooks.doorState() === 'closed') prompt = t('hosp.openElevator');
       else if (inside && this.myFloor === null) prompt = t('hosp.votePrompt');
+      else if (!inside && this.hooks.nearLockedDoor()) prompt = t('hosp.locked');
     }
     const f = this.feedback;
     const lines: string[] = [];
@@ -239,6 +245,7 @@ export class HospitalMultiplayerSession {
       totalRounds: this.hooks.totalRounds(),
       lives: this.lives,
       areaName: this.hooks.areaName(),
+      openRooms: this.hooks.openRooms(),
       prompt,
       vote: v && inside && this.phase === 'exploring'
         ? { open: true, secondsLeft: v.remainingMs === null ? null : Math.max(0, v.remainingMs / 1000 - this.voteAge), total: connected, floor1: v.floor1, floor2: v.floor2, mine: this.myFloor }

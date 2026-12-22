@@ -5,7 +5,7 @@ import type { PhysicsWorld } from '../../../../physics/PhysicsWorld';
 import type { HospitalMaterials } from '../HospitalMaterials';
 import type { HospitalPropModels } from '../HospitalPropModels';
 import type { PropPlacement } from '../HospitalProps';
-import { spaceIdAt } from '../HospitalLighting';
+import { spaceIdAt } from '../HospitalLayout';
 import type { HospitalTargets } from '../HospitalTargets';
 import { EventKit } from './EventKit';
 import { autopsySitUp, bloodyWindow, droppingPhone, freezerDoor, isolationCurtain, morgueDrawer, morgueSheet, rollingWheelchair, scatteredFiles, shakingBed, wardLump } from './EventPropsA';

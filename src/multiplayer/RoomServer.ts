@@ -393,7 +393,8 @@ export class RoomServer {
         const pose = this.poses.get(p.id);
         return pose ? [{ id: p.id, x: pose.x, y: -pose.z }] : [];
       });
-    const shared = ghosts.update(dt, { exploring, ghostId: ghostOfAnomaly(h.currentAnomalyId), players });
+    const isOpen = (spaceId: string): boolean => h.isOpen(spaceId);
+    const shared = ghosts.update(dt, { exploring, ghostId: ghostOfAnomaly(h.currentAnomalyId), players, isOpen });
     if (shared) this.sendGhost(shared, h.roundId, now);
     if (exploring) return;
     // Haunts belong to the result screen: in the next round they would look like an anomaly.
@@ -401,7 +402,7 @@ export class RoomServer {
       if (haunt.dueAt > now) continue;
       this.hauntQueue.splice(this.hauntQueue.indexOf(haunt), 1);
       const target = players.find((p) => p.id === haunt.playerId);
-      const event = target ? ghosts.haunt(target, cabHauntSpot(h.elevator, target.x, target.y, 0)) : null;
+      const event = target ? ghosts.haunt(target, cabHauntSpot(h.elevator, target.x, target.y, 0), isOpen) : null;
       if (event) this.sendGhost(event, h.roundId, now);
     }
   }
