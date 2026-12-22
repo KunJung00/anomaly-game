@@ -2,7 +2,7 @@ import { getLanguage, setLanguage, t } from '../i18n/I18n';
 import { Group, PerspectiveCamera, Vector3 } from 'three';
 import { GameLoop } from '../core/GameLoop';
 import type { Time } from '../core/Time';
-import { CameraController } from '../engine/CameraController';
+import { CameraController, DEFAULT_CAMERA_CONFIG, SHOULDER_CAMERA_CONFIG } from '../engine/CameraController';
 import { Renderer } from '../engine/Renderer';
 import { SceneManager } from '../engine/SceneManager';
 import { DebugOverlay } from '../debug/DebugOverlay';
@@ -160,7 +160,7 @@ export class Application {
     physics.syncQueries();
 
     const input = new InputManager(this.renderer.canvas);
-    const cameraController = new CameraController(this.camera, physics);
+    const cameraController = new CameraController(this.camera, physics, environment instanceof AbandonedHospital ? SHOULDER_CAMERA_CONFIG : DEFAULT_CAMERA_CONFIG);
     const hint = document.createElement('div');
     hint.className = 'hint';
     hint.textContent = t('hint.capture');
@@ -366,9 +366,13 @@ export class Application {
         },
         renderView: (camera, target) => {
           const previous = webgl.getRenderTarget();
+          // A screen in the world still shows the player when their model is hidden from their own camera.
+          const shown = player.object.visible;
+          player.object.visible = true;
           webgl.setRenderTarget(target);
           webgl.render(scene, camera);
           webgl.setRenderTarget(previous);
+          player.object.visible = shown;
           return true;
         },
       });
@@ -759,6 +763,8 @@ export class Application {
     player.interpolate(physics.alpha);
     player.animate(time.delta);
     cameraController.update(time.delta, player.renderPosition, player.collider);
+    player.object.visible = !cameraController.modelHidden;
+    this.flashlight?.setBodyVisible(!cameraController.modelHidden);
     if (this.inMulti && this.hospitalMulti) {
       this.hospitalMulti.update(time.delta, {
         floor1: input.wasPressed('decideAnomaly'),

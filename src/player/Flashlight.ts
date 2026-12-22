@@ -22,8 +22,9 @@ const SOFT_INTENSITY = 9;
 /** Where the light sits relative to the player's feet: chest height, slightly to the right. */
 const HAND_HEIGHT = 1.35;
 const HAND_SIDE = 0.28;
-/** How far ahead of the camera the beam converges, so it points where the player looks. */
-const AIM_DISTANCE = 18;
+/** How far ahead of the camera the beam converges, so it points where the player looks. Near enough
+ * that close objects are lit too, although the camera is over the shoulder. */
+const AIM_DISTANCE = 8;
 
 const forward = new Vector3();
 const right = new Vector3();
@@ -92,6 +93,11 @@ export class Flashlight {
   /** Current beam strength (0 to 1), for tests and for sound. */
   get level(): number {
     return this.state.level;
+  }
+
+  /** Show or hide the flashlight in the player's hand (hidden together with the player's model). The light itself stays. */
+  setBodyVisible(visible: boolean): void {
+    this.body.visible = visible;
   }
 
   /**
