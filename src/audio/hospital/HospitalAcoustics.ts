@@ -16,16 +16,19 @@ const NEAR = 0.25;
 const inside = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
 const distanceTo = (r: Rect, x: number, y: number): number => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - y, 0, y - r.y1));
 
+/** Rooms heard from the shared corridors. A zone with corridors of its own (the restricted wing) is only heard inside it. */
+const HEARD_FROM_CORRIDORS = ROOMS.filter((r) => !CORRIDORS.some((c) => c.zone === r.zone));
+
 /**
  * How much each zone is heard at a plan position (the shares add up to 1). A room is all its own zone, and so is a corridor
  * that belongs to one (the restricted wing). Any other corridor takes a mix of the zones around it, by how close the player
- * walks to the nearest room of each.
+ * walks to the nearest room of each, but never of the restricted wing: its sound begins at the step into it.
  */
 export function zoneWeightsAt(x: number, y: number): ZoneWeights {
   const own = ROOMS.find((r) => inside(r.rect, x, y))?.zone ?? CORRIDORS.find((c) => inside(c.rect, x, y))?.zone;
   if (own) return { ...NONE, [own]: 1 };
   const weights = { ...NONE } as Record<ZoneId, number>;
-  for (const r of ROOMS) weights[r.zone] = Math.max(weights[r.zone], 1 / (distanceTo(r.rect, x, y) + NEAR) ** 2);
+  for (const r of HEARD_FROM_CORRIDORS) weights[r.zone] = Math.max(weights[r.zone], 1 / (distanceTo(r.rect, x, y) + NEAR) ** 2);
   const total = ZONE_IDS.reduce((sum, z) => sum + weights[z], 0);
   for (const z of ZONE_IDS) weights[z] /= total;
   return weights;

@@ -400,7 +400,7 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 - **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21.
 - **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
 - **Sounds:** silence is the frightening part, so everything except the anomaly events is quiet, far away and hard to place.
-  - *Zone beds* over HSP01, one per zone, 3 s cross-fade; a corridor mixes the zones on its two sides. HSP01 plays at 55 % of its old level, so bed and HSP01 together are no louder (A-weighted) than HSP01 was alone.
+  - *Zone beds* over HSP01, one per zone, 3 s cross-fade; a corridor mixes the zones around it, except zone E, which is heard only from inside the restricted wing (its rooms and SC8 to SC11). HSP01 plays at 55 % of its old level, so bed and HSP01 together are no louder (A-weighted) than HSP01 was alone.
   - *Far sounds* every 20 to 60 s, and every 1 to 2.5 minutes (or a little later) the beds sink to almost nothing for 5 to 8 s. Both differ per player.
   - *Footsteps* follow the Walk and Run clips. Only the player's own steps are heard, not those of team mates.
   - *Echo* depends on where the player stands: long in corridors, short in rooms, long and bright in the Morgue, Autopsy Room and Cold Storage. Event sounds stay dry.

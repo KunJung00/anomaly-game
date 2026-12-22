@@ -147,6 +147,11 @@ describe('places', () => {
     }
   });
 
+  it('the restricted wing is heard only from inside it', () => {
+    for (const [x, y] of [[57.5, 27], [70, 19.5], [78.7, 19.9], [71.9, 55.5], [73, 54.1]] as const) expect(zoneWeightsAt(x, y).E, `${x}, ${y}`).toBe(0);
+    for (const [x, y] of [[78.7, 20.1], [73, 53.9], [81, 31.5], [89, 40]] as const) expect(zoneWeightsAt(x, y).E, `${x}, ${y}`).toBe(1);
+  });
+
   it('the compressors stand in the cold rooms', () => {
     expect(COMPRESSORS.map((c) => areaNameAtPlan(c.x, c.y))).toEqual(['Cold Storage', 'Morgue']);
   });
