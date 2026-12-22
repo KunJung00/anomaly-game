@@ -155,7 +155,7 @@ Other props added for anomalies: floor overlay (transparent until AN006), extra 
 
 ## Player characters (procedural low-poly, generated in code)
 
-Source: concept sheet `docs/character_concepts.png`. Generator: `tools/characters/` (`generator.js`, `specs.js`, `export.py`, `verify.py`). Output: `assets/characters/*.glb` (not in `public/`, not yet used by the game).
+Source: concept sheet `docs/character_concepts.png`. Generator: `tools/characters/` (`generator.js`, `specs.js`, `export.py`, `verify.py`). Output: `assets/characters/*.glb`; the game loads the copies in `public/characters/`. In use: the player picks one on the Play or Multiplayer screen (`src/player/CharacterCatalog.ts`).
 Status: PROCEDURAL placeholder-quality models built from primitives, not hand-sculpted and not imported. Blockier and simpler than the painted concept.
 
 | ID | File | Status |
@@ -170,7 +170,7 @@ Status: PROCEDURAL placeholder-quality models built from primitives, not hand-sc
 
 Common: ~1.8 m, feet at y=0, faces +Z, A-pose, 22-bone Mixamo-style skeleton, rigid skinning, 6 skinned meshes, 1 PBR material (roughness 0.85, metalness 0), 1024x1024 palette texture (flat colour swatches, not painted), clips Idle/Walk/Run/Turn (procedural). ~1.1-1.3k triangles each.
 
-Update: characters 01-06 restyled to match 07's proportions and simplicity (fuller torso, looser trousers, simple blocky hands and feet, flat colours). 01 follows the corrected simple charcoal-hoodie outfit. 07 = first version restored. All still procedural; none wired into the game. Verified: 1.81-1.83 m, feet at y=0, +Z front, 22 bones, Idle/Walk/Run/Turn, 1.0-1.3k triangles.
+Update: characters 01-06 restyled to match 07's proportions and simplicity (fuller torso, looser trousers, simple blocky hands and feet, flat colours). 01 follows the corrected simple charcoal-hoodie outfit. 07 = first version restored. All still procedural; all seven can be chosen in the game. Verified: 1.81-1.83 m, feet at y=0, +Z front, 22 bones, Idle/Walk/Run/Turn, 1.0-1.3k triangles.
 
 Runtime copies of the GLBs are in `public/characters/` (shipped with the build, about 2 MB in total). Regenerate with `python3 tools/characters/export.py <id>` and copy to `public/characters/`.
 
