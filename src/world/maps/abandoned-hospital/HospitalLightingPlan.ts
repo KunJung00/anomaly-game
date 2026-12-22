@@ -84,8 +84,21 @@ function build(): Fixture[] {
   }
   for (const c of CORRIDORS) {
     const { x0, x1, y0, y1 } = c.rect;
-    const count = Math.round((x1 - x0) / 12);
-    for (let i = 0; i < count; i += 1) add(c.id, 'corridor', i, x0 + ((x1 - x0) * (i + 0.5)) / count, (y0 + y1) / 2);
+    const alongX = x1 - x0 >= y1 - y0;
+    const count = Math.max(1, Math.round(Math.max(x1 - x0, y1 - y0) / 12));
+    for (let i = 0; i < count; i += 1) {
+      const f = (i + 0.5) / count;
+      add(c.id, c.zone ?? 'corridor', i, alongX ? x0 + (x1 - x0) * f : (x0 + x1) / 2, alongX ? (y0 + y1) / 2 : y0 + (y1 - y0) * f);
+    }
+  }
+
+  // A long corridor is never dark from end to end: one failing tube in the middle still shows the way.
+  for (const c of CORRIDORS) {
+    if (Math.max(c.rect.x1 - c.rect.x0, c.rect.y1 - c.rect.y0) < 20) continue;
+    const own = fixtures.filter((f) => f.spaceId === c.id);
+    if (own.some((f) => f.working)) continue;
+    const middle = own[Math.floor(own.length / 2)];
+    if (middle) fixtures[fixtures.indexOf(middle)] = { ...middle, working: true, flickers: true };
   }
 
   // At most one flickering tube per room in the restricted zone.

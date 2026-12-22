@@ -29,6 +29,7 @@ import type { GameRules } from '../gameplay/GameRules';
 import { GameController } from '../gameplay/GameController';
 import { AudioSystem } from '../audio/AudioSystem';
 import { HOSPITAL_AMBIENCE } from '../audio/HospitalAudio';
+import { HospitalSoundscape, VoteListener } from '../audio/HospitalSoundscape';
 import { STATION_AMBIENCE } from '../audio/StationAudio';
 import { browserNetworkDeps } from '../multiplayer/NetworkClient';
 import { browserRoomDeps, RoomClient } from '../multiplayer/RoomClient';
@@ -99,6 +100,8 @@ export class Application {
   private hospitalGame: HospitalGame | null = null;
   /** MAP_002 only: ghost events (atmosphere, separate from the anomaly system). */
   private ghostDirector: GhostDirector | null = null;
+  /** MAP_002 only: zone beds, far sounds, footsteps, ghost voices and the elevator. */
+  private soundscape: HospitalSoundscape | null = null;
   /** Jump scare flash of an anomaly event, 0 to 1 (fades by itself). */
   private eventFlash = 0;
   private eventOverlay: ((dt: number) => void) | null = null;
@@ -181,7 +184,11 @@ export class Application {
         playerPlan: () => ({ x: player.position.x, y: -player.position.z }),
         // The director is created below, once the audio exists; the hooks look it up when they run.
         haunt: (id) => this.ghostDirector?.queueHaunt(id),
-        roundStarted: () => this.ghostDirector?.resetRound(),
+        roundStarted: () => {
+          this.ghostDirector?.resetRound();
+          this.soundscape?.resetRound();
+        },
+        buttonPressed: () => this.soundscape?.button(),
       });
       // Test hook (only with ?test=1), like the MAP_001 hooks below.
       if (new URLSearchParams(window.location.search).get('test') === '1') {
@@ -317,18 +324,19 @@ export class Application {
       const hospital = environment;
       const game = this.hospitalGame;
       const light = flashlight;
-      const sounds = new AtmosphereManager({
-        lighting: null,
-        audio,
-        pose: () => ({ x: player.position.x, y: player.position.y, z: player.position.z }),
-        areaCenter: () => null,
+      const bed = HOSPITAL_AMBIENCE[0]?.key;
+      const soundscape = new HospitalSoundscape({
+        effectsBus: () => audio.effectsBus(),
+        setBaseLevel: (level, seconds) => {
+          if (bed) audio.setCueLevel(bed, level, seconds);
+        },
       });
+      soundscape.warmUp();
+      this.soundscape = soundscape;
       const director = new GhostDirector({
         world: { lighting: hospital.lighting, shadows: hospital.shadows },
         flashlight: light.state,
-        sound: (soundId, x, y, gain, ref) => {
-          sounds.playAt(soundId, x, -y, gain, ref);
-        },
+        sound: (soundId, x, y, gain, ref) => soundscape.ghost(soundId, x, y, gain, ref),
         // Plan position and bearing (0 = north, PI/2 = east): the camera looks along (-sin yaw, -cos yaw) in the world.
         observer: () => ({ x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw, beamLevel: light.level }),
         localPlayerId: () => (this.hospitalMulti ? (this.session?.rooms?.state.playerId ?? LOCAL_PLAYER) : LOCAL_PLAYER),
@@ -378,6 +386,7 @@ export class Application {
       window.addEventListener('keydown', unlock);
       if (new URLSearchParams(window.location.search).get('test') === '1') {
         ((window as unknown as Record<string, unknown>).__hospital as Record<string, unknown>).ghosts = director;
+        ((window as unknown as Record<string, unknown>).__hospital as Record<string, unknown>).soundscape = soundscape;
       }
     }
 
@@ -518,7 +527,9 @@ export class Application {
       const ghosts = this.ghostDirector;
       this.hospitalMpHud = new HospitalHud(this.root);
       this.hospitalMpHud.setVisible(false);
+      const votes = new VoteListener();
       roomClient.onServerMessage = (m) => {
+        if (m.type === 'voteState' && votes.heard(m)) this.soundscape?.button();
         if (m.type === 'roundStart' && !this.hospitalMulti) {
           // A multiplayer game starts: take over the world from the single-player game.
           hg.anomalies.reset();
@@ -541,7 +552,10 @@ export class Application {
               myId: () => roomClient.state.playerId,
               totalRounds: () => roomClient.state.totalRounds,
               startingLives: () => roomClient.state.startingLives,
-              setElevator: (id) => hospital.elevator.setActive(id as ElevatorId),
+              setElevator: (id) => {
+                hospital.elevator.setActive(id as ElevatorId);
+                this.soundscape?.resetRound();
+              },
               setDoor: (open) => (open ? hospital.elevator.openDoors() : hospital.elevator.closeDoors()),
               setButtons: (floor) => hospital.elevator.setButtons(floor),
               doorState: () => hospital.elevator.door.state,
@@ -617,6 +631,7 @@ export class Application {
       menu?.show('none');
     } else {
       input.unlockPointer();
+      this.soundscape?.stop();
       audio.setPaused(true);
       scares.cancelAll(0);
       ambient.cancelAll(0);
@@ -686,6 +701,8 @@ export class Application {
       mpHud?.dispose();
       remote.dispose();
       game?.dispose();
+      this.soundscape?.dispose();
+      this.soundscape = null;
       audio.dispose();
       input.dispose();
       debug.dispose();
@@ -755,6 +772,14 @@ export class Application {
       // Plan position and bearing (0 = north): the same convention as the ghosts' observer.
       environment.events.update(time.delta, { x: player.position.x, y: -player.position.z, bearing: -cameraController.yaw });
       this.eventOverlay?.(time.delta);
+      this.soundscape?.update(time.delta, {
+        x: player.position.x,
+        y: -player.position.z,
+        speed: player.horizontalSpeed,
+        grounded: player.isGrounded,
+        exploring: (this.inMulti && this.hospitalMulti ? this.hospitalMulti.currentPhase : this.hospitalGame?.currentPhase) === 'exploring',
+        elevator: { ...environment.elevator.position, door: environment.elevator.door.state },
+      });
     }
     if (this.flashlight) {
       this.flashlight.update(time.delta, this.camera, player.renderPosition, this.ghostDirector?.nearestGhostDistance() ?? null, input.wasPressed('flashlightTap'));

@@ -28,6 +28,8 @@ export interface HospitalGameHooks {
   haunt?(playerId: string): void;
   /** A new round began. */
   roundStarted?(roundNumber: number): void;
+  /** The player pressed a floor button that was not already selected (for its sound). */
+  buttonPressed?(): void;
 }
 
 type Phase = 'exploring' | 'result' | 'finished';
@@ -124,7 +126,10 @@ export class HospitalGame {
 
   private castVote(floor: Floor): void {
     if (!this.vote) return;
-    if (this.vote.cast(LOCAL_PLAYER, floor)) this.map.elevator.setButtons(floor);
+    const changed = this.vote.voteOf(LOCAL_PLAYER) !== floor;
+    if (!this.vote.cast(LOCAL_PLAYER, floor)) return;
+    this.map.elevator.setButtons(floor);
+    if (changed) this.hooks.buttonPressed?.();
   }
 
   private beginRound(): void {

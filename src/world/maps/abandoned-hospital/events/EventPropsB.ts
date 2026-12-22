@@ -51,7 +51,7 @@ function drawStatic(s: CanvasScreen, t: number): void {
 
 export function heartMonitor(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = monitorStand(kit, root, 10.3, 41, Math.PI / 2);
+  const a = monitorStand(kit, root, 60.3, 64.3, Math.PI / 2);
   const screen = canvasScreen(kit, 256, 160);
   const mat = kit.own(new MeshBasicMaterial({ color: 0xffffff, map: screen?.texture ?? null }));
   const plane = kit.plane(a, mat, 0.44, 0.32, 0, 1.35, -0.045);
@@ -117,7 +117,7 @@ export function heartMonitor(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function operatingLamp(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 18, 42.6, 0);
+  const a = kit.anchor(root, 46, 42.1, 0);
   kit.box(a, kit.m.steel, 0.15, 0.15, 0.15, 0, 3.7, 0);
   kit.box(a, kit.m.steel, 0.05, 0.05, 1.0, 0, 3.55, -0.5);
   const pivot = new Group();
@@ -131,7 +131,7 @@ export function operatingLamp(def: HospitalEventDef, kit: EventKit): EventProp {
   cone.position.y = -0.4 - 1.125;
   pivot.add(cone);
   // A mayo stand with instruments, beside the table.
-  const stand = kit.anchor(root, 19.7, 44.6, 0.3);
+  const stand = kit.anchor(root, 47.7, 44.1, 0.3);
   kit.box(stand, kit.m.steel, 0.4, 0.03, 0.4, 0, 0.015, 0);
   kit.box(stand, kit.m.steel, 0.03, 0.95, 0.03, 0, 0.47, 0);
   const tray = new Group();
@@ -198,7 +198,7 @@ export function operatingLamp(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function xrayViewer(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 45.5, 49.85, Math.PI, 1.55);
+  const a = kit.anchor(root, 53.6, 53.85, Math.PI, 1.55);
   kit.box(a, kit.m.steel, 0.95, 0.65, 0.07, 0, 0, 0);
   const off = canvasScreen(kit, 192, 128);
   const on = canvasScreen(kit, 192, 128);
@@ -290,7 +290,7 @@ function xrayHand(g: CanvasRenderingContext2D, wx: number, wy: number, color: st
 
 export function fallingBottles(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 48.4, 42, -Math.PI / 2); // the shelf on the west wall, facing east
+  const a = kit.anchor(root, 55.4, 50.8, -Math.PI / 2); // the shelf on the west wall, facing east
   const spots: Array<[number, number]> = [
     [-0.5, 0.715], [-0.38, 0.715], [-0.26, 0.715], [-0.14, 0.715], [-0.02, 0.715],
     [0.02, 1.615], [0.16, 1.615], [0.3, 1.615],
@@ -356,7 +356,7 @@ export function fallingBottles(def: HospitalEventDef, kit: EventKit): EventProp 
 
 export function pointingSkeleton(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 34.6, 48.6, 2.45); // the corner, facing the room
+  const a = kit.anchor(root, 62.6, 46.6, 2.45); // the corner, facing the room
   const b = kit.bone;
   kit.box(a, kit.m.steel, 0.42, 0.03, 0.42, 0, 0.015, 0);
   kit.box(a, kit.m.steel, 0.025, 1.0, 0.025, 0, 0.5, 0.12);
@@ -418,7 +418,7 @@ export function pointingSkeleton(def: HospitalEventDef, kit: EventKit): EventPro
 
 export function laundryMachine(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 51.3, 65.4, Math.PI);
+  const a = kit.anchor(root, 34.3, 59.4, Math.PI);
   const body = new Group();
   a.add(body);
   kit.box(body, kit.m.white, 0.8, 1.0, 0.8, 0, 0.5, 0);
@@ -484,7 +484,7 @@ export function laundryMachine(def: HospitalEventDef, kit: EventKit): EventProp 
 
 export function bangingLocker(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 30.3, 65.55, Math.PI);
+  const a = kit.anchor(root, 16, 42.45, 0);
   kit.box(a, kit.black, 0.56, 1.8, 0.02, 0, 0.95, -0.252);
   const door = new Group();
   door.position.set(-0.29, 0, -0.27);
@@ -594,11 +594,11 @@ const FEED_RANGE = 13;
 
 export function staffTv(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 12.2, 60, -Math.PI / 2, 1.75); // on the west wall, facing east
+  const a = kit.anchor(root, 8.2, 56.5, -Math.PI / 2, 1.75); // on the west wall, facing east
   kit.box(a, kit.m.dark, 0.2, 0.2, 0.1, 0, 0, 0.05);
   kit.box(a, kit.m.dark, 0.92, 0.56, 0.1, 0, 0, -0.05);
   // the camera in the south-east corner of the room, near the ceiling, looking at the west wall
-  const screen = liveScreen(kit, { x: 23.6, y: 3.5, z: worldZ(54.4), lookX: 15, lookY: 0.8, lookZ: worldZ(61), fov: 70 });
+  const screen = liveScreen(kit, { x: 21.6, y: 3.5, z: worldZ(51.4), lookX: 11, lookY: 0.8, lookZ: worldZ(57.5), fov: 70 });
   const plane = kit.plane(a, screen.mat, 0.82, 0.48, 0, 0, -0.101);
   plane.rotation.y = Math.PI;
   const label = camLabel(kit, 'CAM 04  STAFF');
@@ -640,8 +640,8 @@ export const CCTV_LAYER = 3;
 
 export function securityMonitor(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = monitorStand(kit, root, 73, 12.8, Math.PI);
-  const screen = liveScreen(kit, { x: 70.5, y: 3.4, z: worldZ(13.5), lookX: 74, lookY: 0.9, lookZ: worldZ(9.5), fov: 72 });
+  const a = monitorStand(kit, root, 65, 14.8, Math.PI);
+  const screen = liveScreen(kit, { x: 62.5, y: 3.4, z: worldZ(15.5), lookX: 66, lookY: 0.9, lookZ: worldZ(11.5), fov: 72 });
   screen.camera.layers.enable(CCTV_LAYER);
   const plane = kit.plane(a, screen.mat, 0.44, 0.32, 0, 1.35, -0.045);
   plane.rotation.y = Math.PI;
@@ -679,8 +679,8 @@ export function securityMonitor(def: HospitalEventDef, kit: EventKit): EventProp
       if (crossed(prev, t, 0)) {
         sounds.add(ctx.sound('HEV_STATIC', def.x, def.y, 0.5, 3));
         // it stands just behind the player, facing their back
-        const bx = Math.min(83.4, Math.max(70.6, at.x - Math.sin(at.bearing) * 1.0));
-        const by = Math.min(13.4, Math.max(0.6, at.y - Math.cos(at.bearing) * 1.0));
+        const bx = Math.min(70.4, Math.max(62.6, at.x - Math.sin(at.bearing) * 1.0));
+        const by = Math.min(15.4, Math.max(7.6, at.y - Math.cos(at.bearing) * 1.0));
         figure.position.set(bx, 0, worldZ(by));
         figure.rotation.y = -at.bearing;
         figure.visible = true;
@@ -706,11 +706,11 @@ export function securityMonitor(def: HospitalEventDef, kit: EventKit): EventProp
 
 export function receptionBell(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const bell = kit.anchor(root, 21.9, 3.2, 0, 1.06);
+  const bell = kit.anchor(root, 16.9, 3.2, 0, 1.06);
   kit.cylinder(bell, kit.m.dark, 0.06, 0.02, 0, 0.01, 0, 12);
   kit.sphere(bell, kit.m.mirror, 0.05, 0, 0.03, 0).scale.y = 0.75;
   const button = kit.cylinder(bell, kit.m.steel, 0.008, 0.03, 0, 0.085, 0, 6);
-  const board = kit.anchor(root, 21.5, 13.82, Math.PI, 2.25); // north wall, facing south
+  const board = kit.anchor(root, 16.5, 15.82, Math.PI, 2.25); // north wall, facing south
   kit.box(board, kit.m.dark, 0.74, 0.32, 0.06, 0, 0, 0);
   const s = canvasScreen(kit, 256, 112);
   const mat = kit.own(new MeshBasicMaterial({ map: s?.texture ?? null, color: 0xffffff }));
@@ -772,9 +772,9 @@ export function corridorGurney(def: HospitalEventDef, kit: EventKit): EventProp 
   const root = new Group();
   const gurney = kit.prop('gurney', 1);
   root.add(gurney);
-  const from = { x: 39, y: 21.6, rot: 0 };
-  const hit = { x: 39.15, y: 15.25, rot: 0 };
-  const end = { x: 39.35, y: 15.45, rot: 0.4 };
+  const from = { x: 31, y: 23.6, rot: 0 };
+  const hit = { x: 31.15, y: 17.25, rot: 0 };
+  const end = { x: 31.35, y: 17.45, rot: 0.4 };
   const sounds = new SoundBag();
   const set = (x: number, y: number, rot: number): void => {
     gurney.position.set(x, 0, worldZ(y));

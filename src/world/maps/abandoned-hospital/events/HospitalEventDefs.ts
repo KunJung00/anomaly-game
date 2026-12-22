@@ -89,36 +89,36 @@ const ev = (o: Spec): HospitalEventDef => {
 
 export const HOSPITAL_EVENTS: readonly HospitalEventDef[] = [
   // ---- Morgue, autopsy, cold storage
-  ev({ n: 1, name: 'A corpse bursts out of a morgue drawer', zone: 'E', space: 'MORGUE', x: 64.42, y: 64.6, trigger: { kind: 'near', radius: 2.6 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
-  ev({ n: 2, name: 'The sheet slides off a corpse and it faces you', zone: 'E', space: 'MORGUE', x: 67.5, y: 57.5, trigger: { kind: 'lookAway' }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 3, name: 'A corpse sits up on the autopsy table', zone: 'E', space: 'AUTOPSY_ROOM', x: 73.5, y: 60, trigger: { kind: 'lookAway' }, difficulty: s(1, 2, 2, 2, 1) }),
-  ev({ n: 4, name: 'Something pounds on the freezer door', zone: 'E', space: 'COLD_STORAGE', x: 81.7, y: 65.7, trigger: { kind: 'near', radius: 3.2 }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 1, name: 'A corpse bursts out of a morgue drawer', zone: 'E', space: 'MORGUE', x: 81.42, y: 58.6, trigger: { kind: 'near', radius: 2.6 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
+  ev({ n: 2, name: 'The sheet slides off a corpse and it faces you', zone: 'E', space: 'MORGUE', x: 91, y: 54, trigger: { kind: 'lookAway' }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 3, name: 'A corpse sits up on the autopsy table', zone: 'E', space: 'AUTOPSY_ROOM', x: 78.5, y: 40.5, trigger: { kind: 'lookAway' }, difficulty: s(1, 2, 2, 2, 1) }),
+  ev({ n: 4, name: 'Something pounds on the freezer door', zone: 'E', space: 'COLD_STORAGE', x: 93.25, y: 36.3, trigger: { kind: 'near', radius: 3.2 }, difficulty: s(2, 2, 2, 2, 2) }),
 
   // ---- Patient zone
-  ev({ n: 5, name: 'An empty bed now has someone under the blanket', zone: 'B', space: 'PATIENT_WARD_A', x: 1.2, y: 28.6, trigger: { kind: 'lookAway' }, difficulty: s(3, 3, 3, 3, 2), minRound: 2 }),
-  ev({ n: 6, name: 'A wheelchair rolls after you', zone: 'B', space: 'PATIENT_WARD_B', x: 43, y: 25, trigger: { kind: 'behind', radius: 8 }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 7, name: 'A bed shakes and bangs on the floor', zone: 'B', space: 'PATIENT_ROOM_02', x: 68.8, y: 21, trigger: { kind: 'enter' }, difficulty: s(1, 1, 1, 1, 1) }),
-  ev({ n: 8, name: 'A curtain snaps shut on a seated shadow', zone: 'B', space: 'ISOLATION_ROOM', x: 88.5, y: 23.45, trigger: { kind: 'near', radius: 4 }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 9, name: 'Bloody handprints appear on the window', zone: 'B', space: 'ISOLATION_ROOM', x: 95.8, y: 27.5, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 1) }),
-  ev({ n: 10, name: 'The nurse station phone rings and its receiver drops', zone: 'B', space: 'NURSE_STATION', x: 21.8, y: 31.2, trigger: { kind: 'near', radius: 2.8 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
-  ev({ n: 11, name: 'Files are scattered and every drawer is open', zone: 'B', space: 'NURSE_STATION', x: 20.4, y: 18.5, trigger: { kind: 'lookAway' }, difficulty: s(2, 3, 3, 3, 2), minRound: 2 }),
+  ev({ n: 5, name: 'An empty bed now has someone under the blanket', zone: 'B', space: 'PATIENT_WARD_A', x: 9.2, y: 28.5, trigger: { kind: 'lookAway' }, difficulty: s(3, 3, 3, 3, 2), minRound: 2 }),
+  ev({ n: 6, name: 'A wheelchair rolls after you', zone: 'B', space: 'PATIENT_WARD_B', x: 32, y: 41, trigger: { kind: 'behind', radius: 8 }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 7, name: 'A bed shakes and bangs on the floor', zone: 'B', space: 'PATIENT_ROOM_02', x: 6.8, y: 36, trigger: { kind: 'enter' }, difficulty: s(1, 1, 1, 1, 1) }),
+  ev({ n: 8, name: 'A curtain snaps shut on a seated shadow', zone: 'B', space: 'ISOLATION_ROOM', x: 4.55, y: 43, trigger: { kind: 'near', radius: 4 }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 9, name: 'Bloody handprints appear on the window', zone: 'B', space: 'ISOLATION_ROOM', x: 0.2, y: 45.9, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 1) }),
+  ev({ n: 10, name: 'The nurse station phone rings and its receiver drops', zone: 'B', space: 'NURSE_STATION', x: 28.8, y: 30.2, trigger: { kind: 'near', radius: 2.8 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
+  ev({ n: 11, name: 'Files are scattered and every drawer is open', zone: 'B', space: 'NURSE_STATION', x: 27.4, y: 20.5, trigger: { kind: 'lookAway' }, difficulty: s(2, 3, 3, 3, 2), minRound: 2 }),
 
   // ---- Medical zone
-  ev({ n: 12, name: 'A heart monitor beeps, then flatlines', zone: 'C', space: 'EMERGENCY_ROOM', x: 10.3, y: 41, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 13, name: 'The operating lamp swings on and the instruments fall', zone: 'C', space: 'OPERATING_ROOM', x: 18, y: 43.4, trigger: { kind: 'enter' }, difficulty: s(1, 2, 1, 1, 1) }),
-  ev({ n: 14, name: 'The X-ray viewer lights up a seven-fingered hand', zone: 'C', space: 'XRAY_ROOM', x: 45.5, y: 49.8, trigger: { kind: 'near', radius: 3.5 }, difficulty: s(2, 3, 2, 2, 2) }),
-  ev({ n: 15, name: 'Medicine bottles fall off a shelf one by one', zone: 'C', space: 'PHARMACY', x: 48.6, y: 42, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 16, name: 'The anatomy skeleton points at you', zone: 'C', space: 'EXAMINATION_ROOM', x: 34.6, y: 48.6, trigger: { kind: 'lookAway' }, difficulty: s(3, 3, 3, 3, 3), minRound: 2 }),
+  ev({ n: 12, name: 'A heart monitor beeps, then flatlines', zone: 'C', space: 'EMERGENCY_ROOM', x: 60.3, y: 64.3, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 13, name: 'The operating lamp swings on and the instruments fall', zone: 'C', space: 'OPERATING_ROOM', x: 46, y: 42.9, trigger: { kind: 'enter' }, difficulty: s(1, 2, 1, 1, 1) }),
+  ev({ n: 14, name: 'The X-ray viewer lights up a seven-fingered hand', zone: 'C', space: 'XRAY_ROOM', x: 53.6, y: 53.8, trigger: { kind: 'near', radius: 3.5 }, difficulty: s(2, 3, 2, 2, 2) }),
+  ev({ n: 15, name: 'Medicine bottles fall off a shelf one by one', zone: 'C', space: 'PHARMACY', x: 55.6, y: 50.8, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 16, name: 'The anatomy skeleton points at you', zone: 'C', space: 'EXAMINATION_ROOM', x: 62.6, y: 46.6, trigger: { kind: 'lookAway' }, difficulty: s(3, 3, 3, 3, 3), minRound: 2 }),
 
   // ---- Staff zone and lobby
-  ev({ n: 17, name: 'A washing machine starts with a hand on its glass', zone: 'D', space: 'LAUNDRY_ROOM', x: 51.3, y: 65.4, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
-  ev({ n: 18, name: 'A locker door bangs until you come close', zone: 'D', space: 'STAFF_LOCKER_ROOM', x: 30.3, y: 65.3, trigger: { kind: 'near', radius: 3 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
-  ev({ n: 19, name: 'The staff room TV shows you from the ceiling', zone: 'D', space: 'STAFF_ROOM', x: 12.25, y: 60, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2), minRound: 2 }),
-  ev({ n: 20, name: 'The security monitor shows someone behind you', zone: 'A', space: 'SECURITY', x: 73, y: 12.8, trigger: { kind: 'near', radius: 2.6 }, difficulty: s(3, 3, 3, 2, 2), minRound: 2 }),
-  ev({ n: 21, name: 'The reception bell rings and the queue shows 444', zone: 'A', space: 'RECEPTION', x: 21.9, y: 3.2, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 17, name: 'A washing machine starts with a hand on its glass', zone: 'D', space: 'LAUNDRY_ROOM', x: 34.3, y: 59.4, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
+  ev({ n: 18, name: 'A locker door bangs until you come close', zone: 'D', space: 'STAFF_LOCKER_ROOM', x: 16, y: 42.7, trigger: { kind: 'near', radius: 3 }, lure: true, difficulty: s(1, 1, 1, 1, 1) }),
+  ev({ n: 19, name: 'The staff room TV shows you from the ceiling', zone: 'D', space: 'STAFF_ROOM', x: 8.25, y: 56.5, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2), minRound: 2 }),
+  ev({ n: 20, name: 'The security monitor shows someone behind you', zone: 'A', space: 'SECURITY', x: 65, y: 14.8, trigger: { kind: 'near', radius: 2.6 }, difficulty: s(3, 3, 3, 2, 2), minRound: 2 }),
+  ev({ n: 21, name: 'The reception bell rings and the queue shows 444', zone: 'A', space: 'RECEPTION', x: 16.9, y: 3.2, trigger: { kind: 'enter' }, difficulty: s(2, 2, 2, 2, 2) }),
 
   // ---- Corridor
-  ev({ n: 22, name: 'A gurney shoots across the main corridor', zone: 'B', space: 'MC1', x: 39, y: 16, trigger: { kind: 'ahead', radius: 11, minRadius: 3.5 }, difficulty: s(1, 1, 1, 1, 1) }),
+  ev({ n: 22, name: 'A gurney shoots across the main corridor', zone: 'B', space: 'MC1', x: 31, y: 18, trigger: { kind: 'ahead', radius: 11, minRadius: 3.5 }, difficulty: s(1, 1, 1, 1, 1) }),
 ];
 
 export const HOSPITAL_EVENT_BY_TARGET: ReadonlyMap<string, HospitalEventDef> = new Map(HOSPITAL_EVENTS.map((e) => [e.targetId, e]));

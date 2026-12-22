@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import {
   areaNameAtPlan,
   CORRIDORS,
+  COURTYARD,
   DOORS,
   ELEVATOR_SPAWNS,
+  GLASS_RUNS,
   MAP_DEPTH,
   MAP_WIDTH,
+  planInsideBuilding,
   PLAYER_SPAWNS,
   ROOMS,
   WALL_RUNS,
@@ -14,6 +17,9 @@ import type { Rect } from '../../src/world/maps/abandoned-hospital/HospitalLayou
 
 const inside = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
 const overlaps = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** Two rectangles that share a stretch of an edge. */
+const touches = (a: Rect, b: Rect): boolean =>
+  ((a.x1 === b.x0 || b.x1 === a.x0) && a.y0 < b.y1 && b.y0 < a.y1) || ((a.y1 === b.y0 || b.y1 === a.y0) && a.x0 < b.x1 && b.x0 < a.x1);
 const roomAt = (x: number, y: number) => ROOMS.find((r) => inside(r.rect, x, y));
 
 describe('HospitalLayout (MAP_002)', () => {
@@ -96,6 +102,10 @@ describe('HospitalLayout (MAP_002)', () => {
         }
       }
     }
+    // corridor pieces that share an edge are open to each other
+    for (const a of CORRIDORS) {
+      for (const b of CORRIDORS) if (a !== b && touches(a.rect, b.rect)) links.get(a.id)?.add(b.id);
+    }
     const seen = new Set<string>(['MAIN_ENTRANCE']);
     const queue = ['MAIN_ENTRANCE'];
     while (queue.length > 0) {
@@ -110,20 +120,55 @@ describe('HospitalLayout (MAP_002)', () => {
     expect([...seen].sort()).toEqual(nodes.map((n) => n.id).sort());
   });
 
-  it('keeps Medical Storage and Equipment Storage joined by an open direct door', () => {
-    expect(DOORS.some((d) => d.orient === 'v' && d.line === 72 && d.center === 43)).toBe(true);
+  it('leads into the restricted wing in exactly two places, both narrow', () => {
+    const wing = new Set(['SC8', 'SC9', 'SC10', 'SC11']);
+    const ways = CORRIDORS.filter((c) => !wing.has(c.id)).flatMap((c) =>
+      CORRIDORS.filter((w) => wing.has(w.id) && touches(c.rect, w.rect)).map((w) => `${c.id}-${w.id}`),
+    );
+    expect(ways.sort()).toEqual(['MC1-SC10', 'SC12-SC8']);
+    const spaceAt = (x: number, y: number) => roomAt(x, y)?.id ?? CORRIDORS.find((c) => inside(c.rect, x, y))?.id ?? '';
+    const restricted = (id: string) => wing.has(id) || ROOMS.some((r) => r.id === id && r.zone === 'E');
+    for (const d of DOORS) {
+      const [a, b] = [-0.2, 0.2].map((o) => (d.orient === 'h' ? spaceAt(d.center, d.line + o) : spaceAt(d.line + o, d.center)));
+      if (a && b) expect(restricted(a as string), `door between ${a} and ${b}`).toBe(restricted(b as string));
+    }
+  });
+
+  it('walls the courtyard off with glass and keeps every corridor edge closed', () => {
+    expect(CORRIDORS.some((c) => overlaps(c.rect, COURTYARD))).toBe(false);
+    expect(ROOMS.some((r) => overlaps(r.rect, COURTYARD))).toBe(false);
+    expect(planInsideBuilding(48, 27)).toBe(false);
+    // walk along both sides of every corridor edge: outside must be a corridor, glass, a wall or a doorway
+    for (const { id, rect: r } of CORRIDORS) {
+      const check = (orient: 'h' | 'v', line: number, at: number, ox: number, oy: number): void => {
+        const open = CORRIDORS.some((c) => inside(c.rect, ox, oy));
+        const glass = inside(COURTYARD, ox, oy);
+        const covers = (list: readonly { orient: string; line: number; from: number; to: number }[]) =>
+          list.some((w) => w.orient === orient && w.line === line && w.from <= at && w.to >= at);
+        const door = DOORS.some((d) => d.orient === orient && d.line === line && Math.abs(d.center - at) <= d.width / 2);
+        expect(glass ? covers(GLASS_RUNS) : open ? !covers(WALL_RUNS) : covers(WALL_RUNS) || door, `${id} ${orient}${line}@${at}`).toBe(true);
+      };
+      for (let x = r.x0 + 0.13; x < r.x1; x += 0.25) {
+        check('h', r.y0, x, x, r.y0 - 0.1);
+        check('h', r.y1, x, x, r.y1 + 0.1);
+      }
+      for (let y = r.y0 + 0.13; y < r.y1; y += 0.25) {
+        check('v', r.x0, y, r.x0 - 0.1, y);
+        check('v', r.x1, y, r.x1 + 0.1, y);
+      }
+    }
   });
 
   it('cuts the exterior door through the south wall at the Main Entrance', () => {
     const south = WALL_RUNS.filter((w) => w.orient === 'h' && w.line === 0);
-    const blocksDoor = south.some((w) => w.from < 52 && w.to > 52);
+    const blocksDoor = south.some((w) => w.from < 46 && w.to > 46);
     expect(blocksDoor).toBe(false);
   });
 
   it('names rooms and corridors by plan position', () => {
     expect(areaNameAtPlan(25, 7)).toBe('Reception');
-    expect(areaNameAtPlan(52, 3)).toBe('Main Entrance');
-    expect(areaNameAtPlan(48, 16)).toBe('Main Corridor');
+    expect(areaNameAtPlan(46, 3)).toBe('Main Entrance');
+    expect(areaNameAtPlan(48, 18)).toBe('Main Corridor');
     expect(areaNameAtPlan(90, 5)).toBeNull();
   });
 });

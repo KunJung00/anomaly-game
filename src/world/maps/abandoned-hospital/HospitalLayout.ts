@@ -1,7 +1,7 @@
 /**
  * HospitalLayout — single source of truth for MAP_002 (Abandoned Hospital)
- * blockout. Data follows LEVEL_DESIGN_MAP_002.md, section 3 (approved floor
- * plan). Everything else (walls, doors, colliders, markers) is derived here.
+ * blockout. Data follows LEVEL_DESIGN_MAP_002.md, section 3 (floor plan
+ * approved 2026-12-22). Everything else (walls, doors, colliders, markers) is derived here.
  *
  * Plan coordinates: metres. x runs east, y runs north. Origin is the south-west
  * corner of the map (0..96 by 0..66). The world uses +X east and +Z south, so
@@ -39,6 +39,8 @@ export interface CorridorDef {
   readonly id: string;
   readonly name: string;
   readonly rect: Rect;
+  /** Set when the corridor belongs to a zone's look and light (the restricted wing). */
+  readonly zone?: ZoneId;
 }
 
 /** A resolved door opening. 'h' lies along x at y = line; 'v' lies along y at x = line. */
@@ -49,7 +51,7 @@ export interface DoorDef {
   readonly width: number;
 }
 
-/** Zone that owns a wall's surface style; 'X' is the exterior shell. */
+/** Zone that owns a wall's surface style; 'X' is a corridor wall with no room behind it. */
 export type WallZone = ZoneId | 'X';
 
 /** A solid wall run. 'h' runs along x at y = line; 'v' runs along y at x = line. */
@@ -86,85 +88,127 @@ const room = (
   doors: readonly SideDoor[] = [],
 ): RoomDef => ({ id, name, zone, rect: { x0, x1, y0, y1 }, doors });
 
-/** Rooms with the sides that have a door. Order matters for name lookup: the Main Entrance sits inside Main Lobby's footprint and is listed first. */
+/** Rooms with the sides that have a door (a door between two rooms is listed once). Order matters for name lookup: the Main Entrance sits inside Main Lobby's footprint and is listed first. */
 export const ROOMS: readonly RoomDef[] = [
-  // Zone A — Entrance (y 0–14)
-  room('MAIN_ENTRANCE', 'Main Entrance', 'A', 46, 58, 0, 6, [
-    { side: 'N', at: 52, width: 3 },
-    { side: 'S', at: 52, width: 3 },
+  // Zone A — Entrance (south)
+  room('MAIN_ENTRANCE', 'Main Entrance', 'A', 40, 52, 0, 6, [
+    { side: 'N', at: 46, width: 3 },
+    { side: 'S', at: 46, width: 3 },
   ]),
-  room('VISITOR_WAITING', 'Visitor Waiting Room', 'A', 0, 16, 0, 14, [{ side: 'N', at: 8 }, { side: 'E' }]),
-  room('RECEPTION', 'Reception', 'A', 16, 34, 0, 14, [{ side: 'N', at: 25 }, { side: 'E' }]),
-  room('MAIN_LOBBY', 'Main Lobby', 'A', 34, 70, 0, 14, [{ side: 'N', at: 60 }, { side: 'E' }]),
-  room('SECURITY', 'Security Room', 'A', 70, 84, 0, 14, [{ side: 'N', at: 77 }]),
+  room('VISITOR_WAITING', 'Visitor Waiting Room', 'A', 0, 12, 4, 16, [{ side: 'N', at: 6 }, { side: 'E', at: 10 }]),
+  room('RECEPTION', 'Reception', 'A', 12, 28, 0, 16, [{ side: 'N', at: 20 }, { side: 'E', at: 10 }]),
+  room('MAIN_LOBBY', 'Main Lobby', 'A', 28, 62, 0, 16, [{ side: 'N', at: 48, width: 4 }, { side: 'E', at: 11 }]),
+  room('SECURITY', 'Security Room', 'A', 62, 71, 7, 16, [{ side: 'N', at: 67 }]),
 
-  // Zone B — Patient (y 18–32)
-  room('PATIENT_WARD_A', 'Patient Ward A', 'B', 0, 18, 18, 32, [{ side: 'S' }, { side: 'N' }]),
-  room('NURSE_STATION', 'Nurse Station', 'B', 18, 30, 18, 32, [{ side: 'S' }, { side: 'N' }, { side: 'E' }]),
-  room('PATIENT_WARD_B', 'Patient Ward B', 'B', 30, 48, 18, 32, [{ side: 'S' }, { side: 'N' }]),
-  room('PATIENT_ROOM_01', 'Patient Room 01', 'B', 48, 59, 18, 32, [{ side: 'S' }, { side: 'N' }]),
-  room('PATIENT_ROOM_02', 'Patient Room 02', 'B', 59, 70, 18, 32, [{ side: 'S' }, { side: 'N' }]),
-  room('PATIENT_ROOM_03', 'Patient Room 03', 'B', 70, 81, 18, 32, [{ side: 'S' }, { side: 'N' }]),
-  room('ISOLATION_ROOM', 'Isolation Room', 'B', 81, 96, 18, 32, [{ side: 'S' }, { side: 'N' }]),
+  // Zone B — Patient (west)
+  room('PATIENT_WARD_A', 'Patient Ward A', 'B', 8, 26, 20, 31, [{ side: 'S', at: 17 }, { side: 'N', at: 14 }]),
+  room('NURSE_STATION', 'Nurse Station', 'B', 26, 36, 20, 31, [{ side: 'S', at: 31 }, { side: 'N', at: 31 }, { side: 'E', at: 25 }, { side: 'W', at: 25 }]),
+  room('PATIENT_WARD_B', 'Patient Ward B', 'B', 19, 36, 34, 48, [{ side: 'S', at: 27 }, { side: 'E', at: 41 }]),
+  room('PATIENT_ROOM_01', 'Patient Room 01', 'B', 0, 8, 20, 30, [{ side: 'S', at: 4 }]),
+  room('PATIENT_ROOM_02', 'Patient Room 02', 'B', 0, 8, 30, 38, [{ side: 'E', at: 32.5 }]),
+  room('PATIENT_ROOM_03', 'Patient Room 03', 'B', 11, 19, 34, 42, [{ side: 'S', at: 15 }]),
+  room('ISOLATION_ROOM', 'Isolation Room', 'B', 0, 8, 38, 48, [{ side: 'E', at: 43 }]),
 
-  // Zone C — Medical (y 36–50)
-  room('EMERGENCY_ROOM', 'Emergency Room', 'C', 0, 12, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('OPERATING_ROOM', 'Operating Room', 'C', 12, 24, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('EXAMINATION_ROOM', 'Examination Room', 'C', 24, 36, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('XRAY_ROOM', 'X-Ray Room', 'C', 36, 48, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('PHARMACY', 'Pharmacy', 'C', 48, 60, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('MEDICAL_STORAGE', 'Medical Storage', 'C', 60, 72, 36, 50, [{ side: 'S' }, { side: 'N' }, { side: 'E' }]),
+  // Zone C — Medical (centre north)
+  room('EMERGENCY_ROOM', 'Emergency Room', 'C', 44, 62, 57, 66, [{ side: 'S', at: 54 }, { side: 'E', at: 61 }]),
+  room('OPERATING_ROOM', 'Operating Room', 'C', 40, 52, 37, 48, [{ side: 'S', at: 46 }, { side: 'N', at: 45.5 }, { side: 'N', at: 49.5 }]),
+  room('EXAMINATION_ROOM', 'Examination Room', 'C', 52, 64, 37, 48, [{ side: 'S', at: 57.5 }, { side: 'N', at: 60 }]),
+  room('XRAY_ROOM', 'X-Ray Room', 'C', 47, 55, 48, 54, [{ side: 'N', at: 51 }]),
+  room('PHARMACY', 'Pharmacy', 'C', 55, 64, 48, 54, [{ side: 'N', at: 60 }]),
+  room('MEDICAL_STORAGE', 'Medical Storage', 'C', 62, 72, 57, 66, [{ side: 'S', at: 67 }]),
 
-  // Zone E — Restricted, middle band (y 36–50)
-  room('EQUIPMENT_STORAGE', 'Equipment Storage', 'E', 72, 80, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('ABANDONED_TREATMENT', 'Abandoned Treatment Room', 'E', 80, 88, 36, 50, [{ side: 'S' }, { side: 'N' }]),
-  room('RESTRICTED_WARD', 'Restricted Ward', 'E', 88, 96, 36, 50, [{ side: 'S' }, { side: 'N' }]),
+  // Zone D — Staff (north-west)
+  room('DOCTOR_OFFICE', 'Doctor Office', 'D', 0, 8, 48, 60, [{ side: 'E', at: 49.5 }]),
+  room('STAFF_ROOM', 'Staff Room', 'D', 8, 22, 51, 62, [{ side: 'S' }]),
+  room('STAFF_LOCKER_ROOM', 'Staff Locker Room', 'D', 11, 19, 42, 48, [{ side: 'N' }]),
+  room('MEDICAL_RECORDS', 'Medical Records', 'D', 22, 30, 51, 66, [{ side: 'S' }]),
+  room('LAUNDRY_ROOM', 'Laundry Room', 'D', 30, 44, 51, 60, [{ side: 'S' }, { side: 'E', at: 55 }]),
 
-  // Zone D — Staff (y 54–66)
-  room('DOCTOR_OFFICE', 'Doctor Office', 'D', 0, 12, 54, 66, [{ side: 'S' }]),
-  room('STAFF_ROOM', 'Staff Room', 'D', 12, 24, 54, 66, [{ side: 'S' }]),
-  room('STAFF_LOCKER_ROOM', 'Staff Locker Room', 'D', 24, 36, 54, 66, [{ side: 'S' }]),
-  room('MEDICAL_RECORDS', 'Medical Records', 'D', 36, 48, 54, 66, [{ side: 'S' }]),
-  room('LAUNDRY_ROOM', 'Laundry Room', 'D', 48, 60, 54, 66, [{ side: 'S' }]),
-
-  // Zone E — Restricted, north band (y 54–66)
-  room('MORGUE', 'Morgue', 'E', 60, 70, 54, 66, [{ side: 'S' }]),
-  room('AUTOPSY_ROOM', 'Autopsy Room', 'E', 70, 80, 54, 66, [{ side: 'S' }]),
-  room('COLD_STORAGE', 'Cold Storage', 'E', 80, 88, 54, 66, [{ side: 'S' }]),
-  room('MAINTENANCE_ROOM', 'Maintenance Room', 'E', 88, 96, 54, 66, [{ side: 'S' }]),
+  // Zone E — Restricted (the east wing: only SC8 and SC10 lead into it)
+  room('EQUIPMENT_STORAGE', 'Equipment Storage', 'E', 64, 72, 38, 54, [{ side: 'E' }]),
+  room('ABANDONED_TREATMENT', 'Abandoned Treatment Room', 'E', 59, 72, 20, 33, [{ side: 'E', at: 31.5 }]),
+  room('RESTRICTED_WARD', 'Restricted Ward', 'E', 80, 96, 16, 30, [{ side: 'N', at: 86 }]),
+  room('MORGUE', 'Morgue', 'E', 78, 96, 48, 60, [{ side: 'S', at: 83 }, { side: 'S', at: 89.25 }, { side: 'S', at: 93.5 }]),
+  room('AUTOPSY_ROOM', 'Autopsy Room', 'E', 74.5, 88, 33, 48, [{ side: 'S', at: 81 }]),
+  room('COLD_STORAGE', 'Cold Storage', 'E', 90.5, 96, 36, 48),
+  room('MAINTENANCE_ROOM', 'Maintenance Room', 'E', 72, 77.5, 20, 30, [{ side: 'N', at: 74.5 }]),
 ];
 
-/** Open corridors. Their edges are closed by the room walls around them. */
+/**
+ * Open corridors, cut into straight pieces. Pieces that touch are open to each other. MC1 is the only long sightline;
+ * the rest turn corners. SC4, SC5, SC3 and MC1 ring the courtyard.
+ */
 export const CORRIDORS: readonly CorridorDef[] = [
-  { id: 'MC1', name: 'Main Corridor', rect: { x0: 0, x1: 96, y0: 14, y1: 18 } },
-  { id: 'SC1', name: 'Secondary Corridor', rect: { x0: 0, x1: 96, y0: 32, y1: 36 } },
-  { id: 'SC2', name: 'Secondary Corridor', rect: { x0: 0, x1: 96, y0: 50, y1: 54 } },
+  { id: 'MC1', name: 'Main Corridor', rect: { x0: 0, x1: 80, y0: 16, y1: 20 } },
+  { id: 'SC1', name: 'Secondary Corridor', rect: { x0: 8, x1: 36, y0: 31, y1: 34 } },
+  { id: 'SC2', name: 'Secondary Corridor', rect: { x0: 8, x1: 47, y0: 48, y1: 51 } },
+  { id: 'SC3', name: 'Secondary Corridor', rect: { x0: 36, x1: 40, y0: 20, y1: 48 } },
+  { id: 'SC4', name: 'Secondary Corridor', rect: { x0: 40, x1: 56, y0: 34, y1: 37 } },
+  { id: 'SC5', name: 'Secondary Corridor', rect: { x0: 56, x1: 59, y0: 20, y1: 37 } },
+  { id: 'SC6', name: 'Secondary Corridor', rect: { x0: 8, x1: 11, y0: 34, y1: 48 } },
+  { id: 'SC7', name: 'Secondary Corridor', rect: { x0: 44, x1: 47, y0: 51, y1: 57 } },
+  { id: 'SC12', name: 'Secondary Corridor', rect: { x0: 47, x1: 74.5, y0: 54, y1: 57 } },
+  // Zone E: narrow
+  { id: 'SC8', name: 'Secondary Corridor', rect: { x0: 72, x1: 74.5, y0: 33, y1: 54 }, zone: 'E' },
+  { id: 'SC9', name: 'Secondary Corridor', rect: { x0: 72, x1: 90.5, y0: 30, y1: 33 }, zone: 'E' },
+  { id: 'SC10', name: 'Secondary Corridor', rect: { x0: 77.5, x1: 80, y0: 20, y1: 30 }, zone: 'E' },
+  { id: 'SC11', name: 'Secondary Corridor', rect: { x0: 88, x1: 90.5, y0: 33, y1: 48 }, zone: 'E' },
 ];
 
-/** Walls with no room behind them: the strip east of Security Room, closed off from the main corridor. */
-export const EXTRA_WALLS: readonly WallRun[] = [{ orient: 'h', line: 14, from: 84, to: 96, zone: 'A' }];
+/** The dead courtyard in the middle of the building: seen through glass, never entered. */
+export const COURTYARD: Rect = { x0: 40, x1: 56, y0: 20, y1: 34 };
 
-/** Outer boundary of the building. The Main Entrance door is cut through the south side by its room. */
-export const BOUNDARY_WALLS: readonly WallRun[] = [
-  { orient: 'h', line: 0, from: 0, to: MAP_WIDTH, zone: 'X' },
-  { orient: 'h', line: MAP_DEPTH, from: 0, to: MAP_WIDTH, zone: 'X' },
-  { orient: 'v', line: 0, from: 0, to: MAP_DEPTH, zone: 'X' },
-  { orient: 'v', line: MAP_WIDTH, from: 0, to: MAP_DEPTH, zone: 'X' },
+/** Corridors around the courtyard: whoever stands in one can see the others through the glass. */
+export const COURTYARD_RING: readonly string[] = ['MC1', 'SC3', 'SC4', 'SC5'];
+
+/** The four window walls of the courtyard. */
+export const GLASS_RUNS: readonly Omit<WallRun, 'zone'>[] = [
+  { orient: 'h', line: COURTYARD.y0, from: COURTYARD.x0, to: COURTYARD.x1 },
+  { orient: 'h', line: COURTYARD.y1, from: COURTYARD.x0, to: COURTYARD.x1 },
+  { orient: 'v', line: COURTYARD.x0, from: COURTYARD.y0, to: COURTYARD.y1 },
+  { orient: 'v', line: COURTYARD.x1, from: COURTYARD.y0, to: COURTYARD.y1 },
 ];
+
+/** Corridor edges that need a wall: every stretch that does not open into another corridor or face the courtyard glass. */
+function corridorWalls(): WallRun[] {
+  const open = [...CORRIDORS.map((c) => c.rect), COURTYARD];
+  const runs: WallRun[] = [];
+  let wallZone: WallZone = 'X';
+  const edge = (orient: 'h' | 'v', line: number, from: number, to: number, outward: 1 | -1): void => {
+    const gaps = open
+      .filter((r) => (orient === 'h' ? (outward > 0 ? r.y0 : r.y1) : outward > 0 ? r.x0 : r.x1) === line)
+      .map((r) => (orient === 'h' ? ([r.x0, r.x1] as const) : ([r.y0, r.y1] as const)))
+      .sort((a, b) => a[0] - b[0]);
+    let cursor = from;
+    for (const [g0, g1] of gaps) {
+      if (g1 <= cursor || g0 >= to) continue;
+      if (g0 > cursor) runs.push({ orient, line, from: cursor, to: g0, zone: wallZone });
+      cursor = Math.max(cursor, g1);
+    }
+    if (cursor < to) runs.push({ orient, line, from: cursor, to, zone: wallZone });
+  };
+  for (const { rect: r, zone = 'X' } of CORRIDORS) {
+    wallZone = zone;
+    edge('h', r.y0, r.x0, r.x1, -1);
+    edge('h', r.y1, r.x0, r.x1, 1);
+    edge('v', r.x0, r.y0, r.y1, -1);
+    edge('v', r.x1, r.y0, r.y1, 1);
+  }
+  return runs;
+}
 
 export const ELEVATOR_SPAWNS: readonly MarkerDef[] = [
-  { id: 'ELEV-A', x: 25, y: 7 },
-  { id: 'ELEV-B', x: 9, y: 25 },
-  { id: 'ELEV-C', x: 30, y: 43 },
-  { id: 'ELEV-D', x: 65, y: 60 },
+  { id: 'ELEV-A', x: 20, y: 6 },
+  { id: 'ELEV-B', x: 17, y: 25.5 },
+  { id: 'ELEV-C', x: 58, y: 42.5 },
+  { id: 'ELEV-D', x: 85, y: 54 },
 ];
 
 export const PLAYER_SPAWNS: readonly MarkerDef[] = [
-  // P1 sits at x 59.5, not 58: the Main Entrance's east wall stands on x = 58 (y 0 to 6).
-  { id: 'P1', x: 59.5, y: 5 },
-  { id: 'P2', x: 62, y: 5 },
-  { id: 'P3', x: 58, y: 9 },
-  { id: 'P4', x: 62, y: 9 },
+  { id: 'P1', x: 55.5, y: 5 },
+  { id: 'P2', x: 59, y: 5 },
+  { id: 'P3', x: 55.5, y: 9 },
+  { id: 'P4', x: 59, y: 9 },
 ];
 
 /** Resolve each room's side doors into global door openings. */
@@ -205,7 +249,7 @@ function splitByDoors(run: WallRun): WallRun[] {
   for (const [g0, g1] of gaps) {
     const start = Math.max(g0, run.from);
     const end = Math.min(g1, run.to);
-    if (end <= cursor) continue;
+    if (end <= cursor || start >= run.to) continue; // a door on this line, but on another wall
     if (start > cursor) pieces.push({ ...run, from: cursor, to: start });
     cursor = Math.max(cursor, end);
   }
@@ -228,7 +272,7 @@ export const WALL_RUNS: readonly WallRun[] = (() => {
       { orient: 'v', line: x1, from: y0, to: y1, zone: r.zone },
     );
   }
-  raw.push(...EXTRA_WALLS, ...BOUNDARY_WALLS);
+  raw.push(...corridorWalls());
 
   const lines = new Map<string, WallRun[]>();
   for (const run of raw) {

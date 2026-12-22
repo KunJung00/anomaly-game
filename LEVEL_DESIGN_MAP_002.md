@@ -1,6 +1,6 @@
 # LEVEL DESIGN — MAP_002 Abandoned Hospital
 
-Status: **Phases 1 to 7 implemented, for one player and for 2 to 4 players (`?map=hospital`). The elevator sound (direction C) is not built yet. See section 12.**
+Status: **Phases 1 to 7 implemented, for one player and for 2 to 4 players (`?map=hospital`). See section 12.**
 This document consolidates the design decisions made so far. It is the reference for the next implementation phases.
 
 Decisions are marked:
@@ -32,48 +32,51 @@ Wall height 3.8 m, wall thickness 0.3 m, door height 2.5 m, corridor width 4 m (
 
 ## 3. Floor plan
 
-### 3.1 Zone bands
+**[Approved 2026-12-22]** New plan, drawn around a dead courtyard. It replaces the three parallel 96 m corridors. The exact rectangles and doors live in `HospitalLayout.ts`.
 
-| Band (y) | Zone | Rooms (x min–max) |
+### 3.1 Zones
+
+| Zone | Where | Rooms (x min–max, y min–max) |
 |---|---|---|
-| 0–14 | A Entrance | Visitor Waiting Room (0–16), Reception (16–34), Main Lobby (34–70), Security Room (70–84). x 84–96 is blocked wall. |
-| 18–32 | B Patient | Patient Ward A (0–18), Nurse Station (18–30), Patient Ward B (30–48), Patient Room 01 (48–59), Patient Room 02 (59–70), Patient Room 03 (70–81), Isolation Room (81–96) |
-| 36–50 | C Medical | Emergency Room (0–12), Operating Room (12–24), Examination Room (24–36), X-Ray Room (36–48), Pharmacy (48–60), Medical Storage (60–72) |
-| 36–50 | E Restricted (middle) | Equipment Storage (72–80), Abandoned Treatment Room (80–88), Restricted Ward (88–96) |
-| 54–66 | D Staff | Doctor Office (0–12), Staff Room (12–24), Staff Locker Room (24–36), Medical Records (36–48), Laundry Room (48–60) |
-| 54–66 | E Restricted (north) | Morgue (60–70), Autopsy Room (70–80), Cold Storage (80–88), Maintenance Room (88–96) |
+| A Entrance | South | Main Entrance (40–52, 0–6), Visitor Waiting Room (0–12, 4–16), Reception (12–28, 0–16), Main Lobby (28–62, 0–16), Security Room (62–71, 7–16) |
+| B Patient | West | Patient Room 01 (0–8, 20–30), Patient Ward A (8–26, 20–31), Nurse Station (26–36, 20–31), Patient Room 02 (0–8, 30–38), Isolation Room (0–8, 38–48), Patient Room 03 (11–19, 34–42), Patient Ward B (19–36, 34–48) |
+| C Medical | Centre north | Operating Room (40–52, 37–48), Examination Room (52–64, 37–48), X-Ray Room (47–55, 48–54), Pharmacy (55–64, 48–54), Emergency Room (44–62, 57–66), Medical Storage (62–72, 57–66) |
+| D Staff | North-west | Staff Locker Room (11–19, 42–48), Doctor Office (0–8, 48–60), Staff Room (8–22, 51–62), Medical Records (22–30, 51–66), Laundry Room (30–44, 51–60) |
+| E Restricted | East wing | Abandoned Treatment Room (59–72, 20–33), Equipment Storage (64–72, 38–54), Maintenance Room (72–77.5, 20–30), Restricted Ward (80–96, 16–30), Autopsy Room (74.5–88, 33–48), Morgue (78–96, 48–60), Cold Storage (90.5–96, 36–48) |
 
-Room count: A 5 (including Main Entrance), B 7, C 6, D 5, E 7 = 30 rooms **[Approved, O-1]**.
-
-Main Entrance is a real playable room, a small vestibule carved from the south side of Main Lobby at x 46–58, y 0–6, with the exterior door on its south wall. Main Lobby keeps the rest of its footprint (x 34–70, y 0–14, excluding the entrance).
+Room count: A 5 (including Main Entrance), B 7, C 6, D 5, E 7 = 30 rooms **[Approved, O-1]**. Main Entrance is a real playable room carved from the south side of Main Lobby.
 
 ### 3.2 Corridors
 
-| ID | Band (y) | Extent (x) | Connects |
-|---|---|---|---|
-| MC1 (main) | 14–18 | 0–96 | Zone A ↔ Zone B |
-| SC1 (secondary) | 32–36 | 0–96 | Zone B ↔ Zone C and E-middle |
-| SC2 (secondary) | 50–54 | 0–96 | Zone C ↔ Zone D, and Zone E-middle ↔ Zone E-north |
+Straight pieces; pieces that touch are open to each other.
 
-**[Approved]** Zone E north is reachable through open corridor SC2. No restricted-access door exists on the map.
+| ID | x | y | Note |
+|---|---|---|---|
+| MC1 (main) | 0–80 | 16–20 | The only long sightline |
+| SC1 | 8–36 | 31–34 | Between the wards |
+| SC2 | 8–47 | 48–51 | Zone D |
+| SC3, SC4, SC5 | 36–40, 40–56, 56–59 | 20–48, 34–37, 20–37 | With MC1 they ring the courtyard |
+| SC6, SC7 | 8–11, 44–47 | 34–48, 51–57 | Links |
+| SC12 | 47–74.5 | 54–57 | Zone C north |
+| SC8, SC9, SC10, SC11 | 72–74.5, 72–90.5, 77.5–80, 88–90.5 | 33–54, 30–33, 20–30, 33–48 | Zone E; all but SC9 are 2.5 m wide |
+
+Zone E is entered in two places only: SC12 to SC8 (north) and MC1 to SC10 (south). No restricted-access door exists.
+
+**Courtyard** (40–56, 20–34): dead ground and a bare tree under the open sky, behind solid window walls. Nobody can enter; players and ghosts can be seen across it.
 
 ### 3.3 Doors and direct connections
 
-- Each room has at least one door onto its adjacent corridor.
-- Direct room-to-room doors:
-  - Nurse Station ↔ Patient Ward A
-  - Nurse Station ↔ Patient Ward B
-  - Medical Storage ↔ Equipment Storage **[Approved: open, no restriction]**
-
-Doctor Office ↔ Examination Room and Maintenance Room ↔ Equipment Storage are **not** direct doors: SC2 lies between those rooms. They are reached through SC2 **[Approved]**.
+- Direct room-to-room doors: Nurse Station ↔ Patient Ward A, Operating Room ↔ X-Ray Room, Examination Room ↔ Pharmacy, Emergency Room ↔ Medical Storage, Autopsy Room ↔ Morgue, Morgue ↔ Cold Storage, and the lobby side rooms (Waiting ↔ Reception ↔ Lobby ↔ Security).
+- Cold Storage is a dead end reached only through the Morgue.
+- Removed with the old plan: Nurse Station ↔ Patient Ward B, Medical Storage ↔ Equipment Storage.
 
 ### 3.4 Entrance
 
-- Main Entrance room (x 46–58, y 0–6) is a playable room. Its exterior door is on the south wall.
+- Main Entrance (x 40–52, y 0–6). Its exterior door is on the south wall.
 
 ### 3.5 Blocked areas
 
-- x 84–96, y 0–14: outer wall, not playable.
+- The building is not a full rectangle: everything outside the rooms and corridors above, and the courtyard, is not playable.
 - Outside the building footprint: exterior ground, trees, and parked objects are background only and must not be walkable.
 
 ---
@@ -84,10 +87,10 @@ Doctor Office ↔ Examination Room and Maintenance Room ↔ Equipment Storage ar
 
 | ID | Location | Approx. position (x, y) |
 |---|---|---|
-| ELEV-A | Reception | 25, 7 |
-| ELEV-B | Patient Ward A **[Approved]** | 9, 25 |
-| ELEV-C | Examination Room | 30, 43 |
-| ELEV-D | Morgue | 65, 60 |
+| ELEV-A | Reception | 20, 6 |
+| ELEV-B | Patient Ward A **[Approved]** | 17, 25.5 |
+| ELEV-C | Examination Room | 58, 42.5 |
+| ELEV-D | Morgue | 85, 54 |
 
 Random selection each round. Never more than one active.
 
@@ -97,10 +100,10 @@ Four points on the east side of Main Lobby, at least 20 m from every elevator sp
 
 | ID | Position (x, y) |
 |---|---|
-| P1 | 59.5, 5 (moved from 58: the Main Entrance's east wall stands on x = 58) |
-| P2 | 62, 5 |
-| P3 | 58, 9 |
-| P4 | 62, 9 |
+| P1 | 55.5, 5 |
+| P2 | 59, 5 |
+| P3 | 55.5, 9 |
+| P4 | 59, 9 |
 
 Keep clear of furniture collision when props are placed.
 
@@ -151,6 +154,8 @@ All values are starting points and are tuned after playtest.
 - Hum changes only slightly during the vote (no rising tension).
 - Result uses a short sound from the existing SoundCue system.
 - **Whispers are an individual detail:** each client plays its own whispers. Button, door, and hum sounds are shared and identical for all players.
+
+Built (`src/audio/HospitalSoundscape.ts`): the button answers a moment late with two notes that should be one, and both buttons sound the same; the two door leaves start and stop apart; the motor hums at about 41 Hz and sags by 1.5 % once voting has begun; the result is the motor sinking. In multiplayer a press is heard from the server's vote counts, so everyone hears every press. The result sound is a cue of the new soundscape, not a `SoundCue` id of `SoundLibrary`: the only chime there (SND008) is too close to the counter bell of HE21.
 
 ---
 
@@ -239,7 +244,7 @@ Triggers (checked on each player's own screen): **look away** (it changes after 
 | HE19 | Staff Room | enter | The TV shows static, then a live view of the room from the ceiling | Live view |
 | HE20 | Security Room | near 2.6 m | The monitor's live camera shows a figure right behind the player (only on the screen) | Live view with the figure |
 | HE21 | Reception | enter | The counter bell rings three times, the queue display goes from 017 to 444 | 444 |
-| HE22 | Main Corridor | ahead | A gurney shoots out of Ward B across the corridor and crashes | Gurney left across the corridor |
+| HE22 | Main Corridor | ahead | A gurney shoots out of the Nurse Station across the corridor and crashes | Gurney left across the corridor |
 
 How it works: every event is an anomaly target. The anomaly system arms it (`variant: 'event'`) and restores it (`'default'`) like any other target, so single player, the server and multiplayer need no new messages. In multiplayer each player sees an event start when they trigger it.
 
@@ -392,14 +397,19 @@ Keys: WASD move, mouse look, F tap the flashlight, E open the elevator, 1 / 2 vo
 - **Vote timer:** the 15 s starts at the first vote. When every player has voted, at most 3 s remain (so a solo player is not kept waiting). Votes can change until it ends.
 - **Haunt after a tie:** the haunted player sees a close ghost 4 s into the next round (not on the result screen). Only that player sees it; it never changes the result.
 - **Doors:** every room-to-corridor doorway has two ajar leaves with no collider. They never block anyone (ghosts no longer swing them, section 6.4).
-- **Spawn P1** moved from (58, 5) to (59.5, 5): the Main Entrance's east wall stands on x = 58.
 - **Anomalies:** 22 events (section 6.5) replaced the 20 starter object anomalies on 2026-12-21.
 - **Reflection:** a flat figure on the three mirrors (no real reflection rendering).
-- **Sounds:** ghost sounds reuse the procedural ambient sounds (AMB03 to AMB13). The elevator's direction-C sound (detuned button and door, hum with whispers) is **not** built yet.
+- **Sounds:** silence is the frightening part, so everything except the anomaly events is quiet, far away and hard to place.
+  - *Zone beds* over HSP01, one per zone, 3 s cross-fade; a corridor mixes the zones on its two sides. HSP01 plays at 55 % of its old level, so bed and HSP01 together are no louder (A-weighted) than HSP01 was alone.
+  - *Far sounds* every 20 to 60 s, and every 1 to 2.5 minutes (or a little later) the beds sink to almost nothing for 5 to 8 s. Both differ per player.
+  - *Footsteps* follow the Walk and Run clips. Only the player's own steps are heard, not those of team mates.
+  - *Echo* depends on where the player stands: long in corridors, short in rooms, long and bright in the Morgue, Autopsy Room and Cold Storage. Event sounds stay dry.
+  - *Ghosts* each have their own sound (`HGH_`), and none uses or imitates an event sound (`HEV_`).
+  - Sounds stop when the game is paused; a new round starts them afresh.
 
 ### 12.3 Not done
 
-- **Elevator sound (direction C)** and final ghost audio (O-7).
+- **Final loudness of the elevator, ghosts and beds (O-7):** set by measurement, still to be tuned by ear in the game.
 - **Dynamic shadow fallback (O-5):** no fallback was needed or applied. Full dynamic shadows are on.
 - **Real-hardware performance.** The numbers below come from a software-rendered headless browser, so the frame rate was not measured.
 

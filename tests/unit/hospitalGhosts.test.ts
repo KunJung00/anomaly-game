@@ -38,7 +38,7 @@ describe('Ghost catalog', () => {
 
   it('puts each ghost where the approved table says', () => {
     const where = (id: GhostId) => ghostDef(id).spaces;
-    expect(where('nurse')).toEqual(['MC1', 'SC1', 'SC2']);
+    expect(where('nurse')).toEqual(['MC1', 'SC1', 'SC2', 'SC3', 'SC4', 'SC5']); // SC3 to SC5 ring the courtyard
     expect(where('patient')).toEqual(['PATIENT_WARD_B']);
     expect(where('surgeon')).toEqual(['OPERATING_ROOM']);
     expect(where('silentPatient')).toEqual(['ISOLATION_ROOM']);
@@ -220,12 +220,12 @@ describe('GhostActor', () => {
 
   it('The Forgotten creeps toward the player when unseen and vanishes when seen', () => {
     const def = ghostDef('forgotten');
-    const creeper = new GhostActor(eventOf('forgotten', 'MORGUE', 62, 62), def);
-    const start = Math.hypot(62 - 68, 62 - 56);
-    run(creeper, 6, () => lookingAway(68, 56, creeper.position.x, creeper.position.y));
-    expect(Math.hypot(creeper.position.x - 68, creeper.position.y - 56)).toBeLessThan(start - 2);
-    const seen = new GhostActor(eventOf('forgotten', 'MORGUE', 62, 62), def);
-    run(seen, 6, () => lookingAt(68, 56, seen.position.x, seen.position.y));
+    const creeper = new GhostActor(eventOf('forgotten', 'MORGUE', 82, 57), def);
+    const start = Math.hypot(82 - 88, 57 - 51);
+    run(creeper, 6, () => lookingAway(88, 51, creeper.position.x, creeper.position.y));
+    expect(Math.hypot(creeper.position.x - 88, creeper.position.y - 51)).toBeLessThan(start - 2);
+    const seen = new GhostActor(eventOf('forgotten', 'MORGUE', 82, 57), def);
+    run(seen, 6, () => lookingAt(88, 51, seen.position.x, seen.position.y));
     expect(seen.finished).toBe(true);
   });
 
@@ -277,12 +277,12 @@ describe('GhostActor', () => {
 
   it('The Reflection copies the player sideways, inside a small range', () => {
     const def = ghostDef('reflection');
-    const ev: GhostEvent = { ...eventOf('reflection', 'STAFF_LOCKER_ROOM', 35.5, 60), yaw: -Math.PI / 2 };
+    const ev: GhostEvent = { ...eventOf('reflection', 'STAFF_LOCKER_ROOM', 18.5, 45), yaw: -Math.PI / 2 };
     const a = new GhostActor(ev, def);
-    const left = run(a, 3, () => ({ x: 30, y: 55, bearing: facing(30, 55, 35.5, 60), beamLevel: 1 }));
-    const right = run(a, 3, () => ({ x: 30, y: 65, bearing: facing(30, 65, 35.5, 60), beamLevel: 1 }));
+    const left = run(a, 3, () => ({ x: 13, y: 43, bearing: facing(13, 43, 18.5, 45), beamLevel: 1 }));
+    const right = run(a, 3, () => ({ x: 13, y: 47, bearing: facing(13, 47, 18.5, 45), beamLevel: 1 }));
     expect(Math.abs(left.y - right.y)).toBeGreaterThan(0.2);
-    expect(Math.abs(left.y - 60)).toBeLessThanOrEqual(0.36);
+    expect(Math.abs(left.y - 45)).toBeLessThanOrEqual(0.36);
   });
 
   it('dismiss() fades a ghost out quickly', () => {

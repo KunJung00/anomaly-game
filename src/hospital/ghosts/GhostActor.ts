@@ -260,6 +260,9 @@ export class GhostActor {
     if (isCorridor) {
       const dir = this.rng.next() < 0.5 ? -1 : 1;
       const reach = this.def.speed * this.event.durationSec;
+      if (rect.y1 - rect.y0 > rect.x1 - rect.x0) {
+        return { x: this.event.x, y: Math.min(rect.y1 - 1, Math.max(rect.y0 + 1, this.event.y + dir * reach)) };
+      }
       return { x: Math.min(rect.x1 - 1, Math.max(rect.x0 + 1, this.event.x + dir * reach)), y: this.event.y };
     }
     // In a room it walks toward the middle, or across the room for a crawler.

@@ -44,7 +44,7 @@ export interface GhostEffect {
   readonly type: EffectType;
   /** Seconds after the event starts. */
   readonly at: number;
-  /** Sound id (AMB..) for 'sound'. */
+  /** Sound id (HGH_.., see HospitalSounds) for 'sound'. */
   readonly sound?: string;
 }
 
@@ -94,26 +94,27 @@ export const GHOSTS: readonly GhostDef[] = [
     id: 'faceless',
     name: 'The Faceless',
     weight: 12,
-    spaces: ['MC1', 'SC1', 'SC2', 'PATIENT_WARD_B', 'EXAMINATION_ROOM', 'MEDICAL_RECORDS', 'EQUIPMENT_STORAGE'],
+    spaces: ['MC1', 'SC1', 'SC2', 'SC8', 'PATIENT_WARD_B', 'EXAMINATION_ROOM', 'MEDICAL_RECORDS', 'EQUIPMENT_STORAGE'],
     visibility: 'beam',
     movement: 'teleport',
     speed: 0,
     duration: 14,
     reacts: { turnHead: 'fast', vanishNear: 2, teleportWhenUnobserved: true },
-    effects: [effect('flashlight', 3), effect('sound', 0.5, 'AMB10')],
+    effects: [effect('flashlight', 3), effect('sound', 0.5, 'HGH_FACELESS')],
     height: 2.1,
   },
   {
     id: 'nurse',
     name: 'The Nurse',
     weight: 10,
-    spaces: ['MC1', 'SC1', 'SC2'],
+    // SC3 to SC5 ring the courtyard: she is seen through the glass
+    spaces: ['MC1', 'SC1', 'SC2', 'SC3', 'SC4', 'SC5'],
     visibility: 'always',
     movement: 'walk',
     speed: 0.7,
     duration: 16,
     reacts: { stopWhenObserved: true },
-    effects: [effect('flicker', 1), effect('sound', 0.5, 'AMB05')],
+    effects: [effect('flicker', 1), effect('sound', 0.5, 'HGH_NURSE')],
     height: 1.7,
   },
   {
@@ -126,20 +127,20 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 12,
     reacts: { turnHead: 'medium' },
-    effects: [effect('flicker', 0.5), effect('sound', 1, 'AMB12')],
+    effects: [effect('flicker', 0.5), effect('sound', 1, 'HGH_PATIENT')],
     height: 1.25,
   },
   {
     id: 'lostChild',
     name: 'The Lost Child',
     weight: 9,
-    spaces: ['MC1', 'SC1'],
+    spaces: ['MC1', 'SC1', 'SC4'],
     visibility: 'always',
     movement: 'flee',
     speed: 3,
     duration: 11,
     reacts: { fleeNear: 6 },
-    effects: [effect('shadow', 1), effect('sound', 0.3, 'AMB11')],
+    effects: [effect('shadow', 1), effect('sound', 0.3, 'HGH_LOST_CHILD')],
     height: 1.0,
   },
   {
@@ -152,7 +153,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 10,
     reacts: {},
-    effects: [effect('flicker', 2), effect('sound', 6, 'AMB07')],
+    effects: [effect('flicker', 2), effect('sound', 6, 'HGH_DOCTOR')],
     height: 1.95,
   },
   {
@@ -165,7 +166,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 5,
     reacts: { mirrorsPlayer: true },
-    effects: [effect('sound', 0.2, 'AMB13')],
+    effects: [effect('sound', 0.2, 'HGH_REFLECTION')],
     height: 1.8,
   },
   {
@@ -178,7 +179,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0.6,
     duration: 18,
     reacts: { vanishWhenObserved: true, approachWhenUnobserved: 0.6 },
-    effects: [effect('blackout', 2), effect('sound', 0.5, 'AMB10')],
+    effects: [effect('blackout', 2), effect('sound', 0.5, 'HGH_FORGOTTEN')],
     height: 1.9,
   },
   {
@@ -191,7 +192,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 2.6,
     duration: 9,
     reacts: { stopWhenObserved: true },
-    effects: [effect('sound', 0.5, 'AMB12'), effect('shadow', 1)],
+    effects: [effect('sound', 0.5, 'HGH_CRAWLER'), effect('shadow', 1)],
     height: 0.6,
   },
   {
@@ -204,7 +205,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0.8,
     duration: 12,
     reacts: {},
-    effects: [effect('sound', 0.2, 'AMB07'), effect('flicker', 1), effect('shadow', 1.5), effect('flashlight', 4)],
+    effects: [effect('sound', 0.2, 'HGH_SURGEON'), effect('flicker', 1), effect('shadow', 1.5), effect('flashlight', 4)],
     height: 2.0,
   },
   {
@@ -217,7 +218,7 @@ export const GHOSTS: readonly GhostDef[] = [
     speed: 0,
     duration: 12,
     reacts: { turnHead: 'slow' },
-    effects: [effect('flicker', 1), effect('sound', 2, 'AMB10')],
+    effects: [effect('flicker', 1), effect('sound', 2, 'HGH_SILENT_PATIENT')],
     height: 1.25,
   },
 ];

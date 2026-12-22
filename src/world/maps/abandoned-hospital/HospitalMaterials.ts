@@ -70,6 +70,11 @@ export class HospitalMaterials {
   readonly glass = this.mat({ color: 0x9fc4d0, roughness: 0.1, transparent: true, opacity: 0.28, side: DoubleSide, depthWrite: false });
   readonly mirror = this.mat({ color: 0xbfd4da, roughness: 0.05, metalness: 0.9 });
 
+  // Courtyard
+  readonly windowGlass = this.mat({ color: 0x6f8f98, roughness: 0.15, transparent: true, opacity: 0.16, side: DoubleSide, depthWrite: false });
+  readonly soil = this.mat({ color: 0x2f2c26, map: this.concreteTex, roughness: 1 });
+  readonly bark = this.mat({ color: 0x3b352e, roughness: 1 });
+
   // Emissive (not affected by light): fixtures, screens, signs
   readonly screen = this.basic(0x3f6a58);
   readonly exitSign = this.basic(HOSPITAL_PALETTE.emergencyRed);

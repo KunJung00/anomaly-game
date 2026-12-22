@@ -5,9 +5,11 @@ import type { PhysicsWorld } from '../../../physics/PhysicsWorld';
 import {
   CEILING_THICKNESS,
   CORRIDORS,
+  COURTYARD,
   DOOR_HEIGHT,
   DOORS,
   ELEVATOR_SPAWNS,
+  GLASS_RUNS,
   MAP_DEPTH,
   MAP_WIDTH,
   PLAYER_SPAWNS,
@@ -22,6 +24,7 @@ import { HospitalTargets } from './HospitalTargets';
 import { ALL_PROPS } from './HospitalPlacements';
 import { FOOTPRINTS, partsOf } from './HospitalProps';
 import type { MaterialKey, PropKind, PropPlacement } from './HospitalProps';
+import { buildDeadTree } from './HospitalCourtyard';
 import { hasPropModel, HospitalPropModels } from './HospitalPropModels';
 
 const ENTRANCE_ID = 'MAIN_ENTRANCE';
@@ -72,6 +75,7 @@ export class HospitalBlockout {
     this.buildCeilings();
     this.buildWalls();
     this.buildLintels();
+    this.buildCourtyard();
     this.buildExteriorDoors();
     this.buildProps();
     this.flush();
@@ -97,7 +101,7 @@ export class HospitalBlockout {
   private buildFloors(): void {
     // The Main Entrance stands inside Main Lobby's footprint and shares its floor and ceiling.
     for (const r of ROOMS) if (r.id !== ENTRANCE_ID) this.addFloor(r.rect, this.materials.floor(r.zone));
-    for (const c of CORRIDORS) this.addFloor(c.rect, this.materials.floor('corridor'));
+    for (const c of CORRIDORS) this.addFloor(c.rect, this.materials.floor(c.zone ?? 'corridor'));
   }
 
   private buildCeilings(): void {
@@ -138,6 +142,33 @@ export class HospitalBlockout {
     }
   }
 
+  /** The courtyard: dead ground open to the sky behind four window walls. The glass is solid, so nobody walks in. */
+  private buildCourtyard(): void {
+    const m = this.materials;
+    this.addFloor(COURTYARD, m.soil);
+    const sill = 0.4;
+    const head = 3.2;
+    for (const g of GLASS_RUNS) {
+      const length = g.to - g.from;
+      const mid = (g.from + g.to) / 2;
+      // `along` runs with the window, so one description serves both directions.
+      const add = (along: number, cy: number, size: number, h: number, depth: number, material: Material, collide = false): void => {
+        if (g.orient === 'h') this.addBox(along, cy, worldZ(g.line), size, h, depth, material, collide);
+        else this.addBox(g.line, cy, worldZ(along), depth, h, size, material, collide);
+      };
+      const inner = length - WALL_THICKNESS;
+      add(mid, sill / 2, inner, sill, WALL_THICKNESS - 0.02, m.lintel, true);
+      add(mid, (head + WALL_HEIGHT) / 2, inner, WALL_HEIGHT - head, WALL_THICKNESS - 0.02, m.lintel, true);
+      add(mid, (sill + head) / 2, inner, head - sill, 0.03, m.windowGlass, true);
+      const bays = Math.round(length / 2);
+      for (let i = 1; i < bays; i += 1) add(g.from + (length * i) / bays, (sill + head) / 2, 0.07, head - sill, 0.1, m.rust);
+    }
+    for (const x of [COURTYARD.x0, COURTYARD.x1]) {
+      for (const y of [COURTYARD.y0, COURTYARD.y1]) this.addBox(x, WALL_HEIGHT / 2, worldZ(y), WALL_THICKNESS, WALL_HEIGHT, WALL_THICKNESS, m.lintel, true);
+    }
+    for (const geometry of buildDeadTree(46.5, worldZ(28))) this.queue(m.bark, geometry);
+  }
+
   private buildProps(): void {
     for (const p of ALL_PROPS) this.addProp(p);
   }
@@ -150,13 +181,23 @@ export class HospitalBlockout {
 
   private addWall(run: WallRun): void {
     const material = this.materials.wall(run.zone);
-    const length = run.to - run.from;
-    const mid = (run.from + run.to) / 2;
+    const from = run.from - this.cornerReach(run, run.from);
+    const to = run.to + this.cornerReach(run, run.to);
+    const length = to - from;
+    const mid = (from + to) / 2;
     if (run.orient === 'h') {
       this.addBox(mid, WALL_HEIGHT / 2, worldZ(run.line), length, WALL_HEIGHT, WALL_THICKNESS, material, true);
     } else {
       this.addBox(run.line, WALL_HEIGHT / 2, worldZ(mid), WALL_THICKNESS, WALL_HEIGHT, length, material, true);
     }
+  }
+
+  /** Extra length that closes the notch where an east-west wall ends at a corner (0 at a doorway or where the wall goes on). */
+  private cornerReach(run: WallRun, end: number): number {
+    if (run.orient !== 'h') return 0;
+    const atDoor = DOORS.some((d) => d.orient === 'h' && d.line === run.line && (d.center - d.width / 2 === end || d.center + d.width / 2 === end));
+    const goesOn = WALL_RUNS.some((w) => w !== run && w.orient === 'h' && w.line === run.line && (w.from === end || w.to === end));
+    return atDoor || goesOn ? 0 : WALL_THICKNESS / 2 - 0.002;
   }
 
   private addLintel(door: DoorDef, cy: number, height: number): void {
@@ -319,7 +360,7 @@ export class HospitalBlockout {
       const mesh = new Mesh(geometry, material);
       mesh.name = `hospital_batch_${this.merged.length}`;
       // Everything casts and receives the flashlight's shadows, except see-through glass and light leaks.
-      mesh.castShadow = true;
+      mesh.castShadow = material !== this.materials.windowGlass;
       mesh.receiveShadow = true;
       this.root.add(mesh);
       if (modelKind) this.models.addFallback(modelKind, mesh);

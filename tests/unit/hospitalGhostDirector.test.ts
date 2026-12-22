@@ -60,7 +60,7 @@ describe('GhostDirector', () => {
     run(director, 0.1);
     expect(calls.sound).toEqual([]); // the creak is due at 0.2 s
     run(director, 0.3);
-    expect(calls.sound).toEqual(['AMB07']);
+    expect(calls.sound).toEqual(['HGH_SURGEON']);
     expect(calls.flicker).toEqual([]); // due at 1 s
     run(director, 0.8);
     expect(calls.flicker).toEqual(['OPERATING_ROOM']);
@@ -73,7 +73,7 @@ describe('GhostDirector', () => {
     const { director, calls } = makeDirector();
     director.start(event('nurse', { spaceId: 'MC1', x: 30, y: 16 }));
     run(director, 1);
-    expect(calls.sound).toContain('AMB05');
+    expect(calls.sound).toContain('HGH_NURSE');
   });
 
   it('only fails the flashlight when the player is close to the event', () => {

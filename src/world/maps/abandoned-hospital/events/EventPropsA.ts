@@ -24,7 +24,7 @@ const DEG = Math.PI / 180;
 
 export function morgueDrawer(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 65, 65.4, Math.PI); // the north bank of drawers, facing south
+  const a = kit.anchor(root, 82, 59.4, Math.PI); // the north bank of drawers, facing south
   const slider = new Group();
   slider.position.set(0.58, 1.0, 0);
   a.add(slider);
@@ -93,7 +93,7 @@ export function morgueDrawer(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function morgueSheet(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 67.5, 57.5, 0);
+  const a = kit.anchor(root, 91, 54, 0);
   const body = buildCorpse(kit);
   body.root.position.set(0, 0.97, 0.05);
   a.add(body.root);
@@ -133,7 +133,7 @@ export function morgueSheet(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function autopsySitUp(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 73.5, 60, 0);
+  const a = kit.anchor(root, 78.5, 40.5, 0);
   const body = buildCorpse(kit);
   body.root.position.set(0, 1.0, 0.12);
   a.add(body.root);
@@ -161,7 +161,7 @@ export function autopsySitUp(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function freezerDoor(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 81.7, 65.85, Math.PI);
+  const a = kit.anchor(root, 93.25, 36.15, 0);
   kit.box(a, kit.m.steel, 0.09, 2.25, 0.14, -0.6, 1.125, -0.02);
   kit.box(a, kit.m.steel, 0.09, 2.25, 0.14, 0.6, 1.125, -0.02);
   kit.box(a, kit.m.steel, 1.29, 0.09, 0.14, 0, 2.2, -0.02);
@@ -229,7 +229,7 @@ export function freezerDoor(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function wardLump(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 1.2, 28.6, -Math.PI / 2);
+  const a = kit.anchor(root, 9.2, 28.5, -Math.PI / 2);
   const lump = new Group();
   a.add(lump);
   // A body under a pale sheet: chest, raised knees, feet and a head on the pillow, all standing well above the mattress.
@@ -269,8 +269,8 @@ export function rollingWheelchair(def: HospitalEventDef, kit: EventKit): EventPr
   const root = new Group();
   const chair = kit.prop('wheelchair', 1);
   root.add(chair);
-  const from = { x: 43, y: 25, rot: 100 * DEG };
-  const to = { x: 39.6, y: 24.6, rot: 90 * DEG };
+  const from = { x: 32, y: 41, rot: 100 * DEG };
+  const to = { x: 28.6, y: 40.6, rot: 90 * DEG };
   const sounds = new SoundBag();
   const set = (k: number): void => {
     chair.position.set(lerp(from.x, to.x, k), 0, worldZ(lerp(from.y, to.y, k)));
@@ -299,8 +299,8 @@ export function shakingBed(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
   const bed = kit.prop('bed', 0);
   root.add(bed);
-  const home = { x: 68.8, y: 21, rot: Math.PI / 2 };
-  const end = { x: 68.25, y: 21.45, rot: Math.PI / 2 + 12 * DEG };
+  const home = { x: 6.8, y: 36, rot: Math.PI / 2 };
+  const end = { x: 6.25, y: 36.45, rot: Math.PI / 2 + 12 * DEG };
   const sounds = new SoundBag();
   const set = (k: number, jx: number, jy: number, tilt: number): void => {
     bed.position.set(lerp(home.x, end.x, k) + jx, Math.max(0, tilt) * 0.5, worldZ(lerp(home.y, end.y, k) + jy));
@@ -333,7 +333,7 @@ export function shakingBed(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function isolationCurtain(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 88.5, 23.45, 0); // south of the bed, facing the door
+  const a = kit.anchor(root, 4.55, 43, Math.PI / 2); // east of the bed, facing the door
   kit.box(a, kit.m.steel, 2.5, 0.03, 0.03, 0, 2.22, 0);
   const cloth = new Group();
   cloth.position.y = 1.15;
@@ -398,7 +398,7 @@ export function isolationCurtain(def: HospitalEventDef, kit: EventKit): EventPro
 
 export function bloodyWindow(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 95.84, 27.5, Math.PI / 2, 0); // on the east wall, facing west
+  const a = kit.anchor(root, 0.16, 45.9, -Math.PI / 2, 0); // on the west wall, facing east
   kit.box(a, kit.black, 1.5, 0.95, 0.02, 0, 1.6, 0.0);
   kit.box(a, kit.m.steel, 1.62, 0.07, 0.08, 0, 2.11, -0.02);
   kit.box(a, kit.m.steel, 1.62, 0.07, 0.08, 0, 1.09, -0.02);
@@ -455,10 +455,10 @@ export function bloodyWindow(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function droppingPhone(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 21.8, 31.3, 0, 1.06);
+  const a = kit.anchor(root, 28.8, 30.3, 0, 1.06);
   kit.box(a, kit.m.dark, 0.18, 0.08, 0.22, 0, 0.04, 0);
   const resting = kit.box(a, kit.m.dark, 0.06, 0.045, 0.22, 0.05, 0.1, 0);
-  // Hanging receiver: a pendulum from the front edge of the counter (plan y 30.98, local z +0.32).
+  // Hanging receiver: a pendulum from the front edge of the counter (plan y 29.98, local z +0.32).
   const pivot = new Group();
   pivot.position.set(0.05, 0.0, 0.36);
   a.add(pivot);
@@ -506,7 +506,7 @@ export function droppingPhone(def: HospitalEventDef, kit: EventKit): EventProp {
 
 export function scatteredFiles(def: HospitalEventDef, kit: EventKit): EventProp {
   const root = new Group();
-  const a = kit.anchor(root, 20.4, 18.5, 0); // filing cabinet against the south wall, facing north
+  const a = kit.anchor(root, 27.4, 20.5, 0); // filing cabinet against the south wall, facing north
   const body = new Group();
   a.add(body);
   kit.box(body, kit.m.steel, 0.5, 1.3, 0.6, 0, 0.65, 0);

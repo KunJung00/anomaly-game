@@ -41,6 +41,13 @@ function blockedZones(): Rect[] {
   return zones;
 }
 
+/** Grid positions between two walls; a corridor too narrow for the grid gets its centre line. */
+function gridLine(from: number, to: number, margin: number): number[] {
+  const line: number[] = [];
+  for (let v = Math.ceil(from + margin); v <= to - margin; v += GRID) line.push(v);
+  return line.length > 0 ? line : [(from + to) / 2];
+}
+
 let cache: Map<string, Point[]> | null = null;
 
 /** Spots in a room or corridor where a ghost may stand, away from props, doors, the elevator and the spawn points. */
@@ -50,8 +57,8 @@ export function ghostAnchors(spaceId: string): readonly Point[] {
     const zones = blockedZones();
     const add = (id: string, rect: Rect, margin: number): void => {
       const points: Point[] = [];
-      for (let x = Math.ceil(rect.x0 + margin); x <= rect.x1 - margin; x += GRID) {
-        for (let y = Math.ceil(rect.y0 + margin); y <= rect.y1 - margin; y += GRID) {
+      for (const x of gridLine(rect.x0, rect.x1, margin)) {
+        for (const y of gridLine(rect.y0, rect.y1, margin)) {
           const spot: Rect = { x0: x - 0.01, x1: x + 0.01, y0: y - 0.01, y1: y + 0.01 };
           if (!zones.some((z) => overlaps(spot, z))) points.push({ x, y });
         }

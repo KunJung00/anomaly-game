@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, Group, HemisphereLight, Mesh, MeshBasicMaterial, PlaneGeometry, PointLight } from 'three';
 import type { BufferGeometry } from 'three';
-import { CORRIDORS, DOORS, ROOMS, WALL_HEIGHT } from './HospitalLayout';
+import { CORRIDORS, COURTYARD_RING, DOORS, ROOMS, WALL_HEIGHT } from './HospitalLayout';
 import type { Rect } from './HospitalLayout';
 import { FIXTURES, flickerFactor, LIGHT_COLOR } from './HospitalLightingPlan';
 import type { Fixture } from './HospitalLightingPlan';
@@ -14,6 +14,10 @@ const OFF_COLOR = new Color(0x15181a);
 const ZONE_COLOR = new Map<string, Color>(Object.entries(LIGHT_COLOR).map(([zone, hex]) => [zone, new Color(hex)]));
 /** Fixtures outside the player's own room only get a real light when they are this close (metres). */
 const NEIGHBOUR_RANGE = 7;
+/** Across the courtyard glass the player sees the far corridors, so their tubes may be lit from this far (metres). */
+const COURTYARD_RANGE = 24;
+/** How far light spills out of a lit room's door (metres). */
+const LEAK_LENGTH = 2.8;
 const RAMP_SPEED = 7;
 
 interface FixtureView {
@@ -148,12 +152,14 @@ export class HospitalLighting {
   /** Give the pool lights to the tubes that matter most: the player's own room first, then close neighbours. */
   private assignPool(player: { x: number; y: number }): void {
     const here = spaceIdAt(player.x, player.y);
+    const byCourtyard = here !== null && COURTYARD_RING.includes(here);
     const scored: Array<{ index: number; score: number }> = [];
     this.views.forEach((v, index) => {
       if (!v.def.working || v.level <= 0.01) return;
       const dist = Math.hypot(v.def.x - player.x, v.def.y - player.y);
       const sameSpace = v.def.spaceId === here;
-      if (!sameSpace && dist > NEIGHBOUR_RANGE) return;
+      const range = byCourtyard && COURTYARD_RING.includes(v.def.spaceId) ? COURTYARD_RANGE : NEIGHBOUR_RANGE;
+      if (!sameSpace && dist > range) return;
       scored.push({ index, score: dist + (sameSpace ? 0 : 5) });
     });
     scored.sort((a, b) => a.score - b.score);
@@ -196,7 +202,10 @@ export class HospitalLighting {
       const room = aCorridor ? b : a;
       const towardCorridor = aCorridor ? -1 : 1;
       const mesh = new Mesh(strip, materials.leak);
-      const length = 2.8;
+      // The strip stops at the far wall of a narrow corridor.
+      const across = CORRIDORS.find((c) => c.id === (aCorridor ? a : b))?.rect;
+      const depth = !across ? LEAK_LENGTH : door.orient === 'h' ? across.y1 - across.y0 : across.x1 - across.x0;
+      const length = Math.min(LEAK_LENGTH, depth - 0.2);
       const width = door.width + 0.6;
       if (door.orient === 'h') {
         mesh.scale.set(width, 1, length);

@@ -9,6 +9,10 @@ interface ActiveCue {
   timer: number;
   /** Node to stop (loops only), when the audio context is running. */
   stop: (() => void) | null;
+  /** Extra level on top of the cue's gain; only `setCueLevel` changes it (1 = the cue as written). */
+  level: number;
+  /** The loop's gain node while it plays. */
+  gain: GainNode | null;
 }
 
 /** A "held breath" dip of the ambient and effect sounds (see AudioSystem.duck). */
@@ -156,7 +160,7 @@ export class AudioSystem implements SoundEffects {
 
   startCue(key: string, cue: SoundCue, position: SoundPosition | null): void {
     this.stopCue(key);
-    const entry: ActiveCue = { cue, position, timer: cue.intervalSec ?? 5, stop: null };
+    const entry: ActiveCue = { cue, position, timer: cue.intervalSec ?? 5, stop: null, level: 1, gain: null };
     this.active.set(key, entry);
     if (!this.ctx || this.ctx.state === 'closed') return;
     if (cue.mode === 'loop') this.startLoopNodes(key, entry);
@@ -168,6 +172,22 @@ export class AudioSystem implements SoundEffects {
     const entry = this.active.get(key);
     entry?.stop?.();
     this.active.delete(key);
+  }
+
+  /**
+   * Optional: fade a running cue to `level` (0 to 1, times the cue's own gain) over `seconds`. MAP_002 uses it to let its bed
+   * sink into silence. A cue nobody calls this for plays exactly as its data says.
+   */
+  setCueLevel(key: string, level: number, seconds = 0): void {
+    const entry = this.active.get(key);
+    if (!entry) return;
+    entry.level = Math.min(Math.max(level, 0), 1);
+    if (!entry.gain || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const param = entry.gain.gain;
+    param.cancelScheduledValues(now);
+    param.setValueAtTime(param.value, now);
+    param.linearRampToValueAtTime((entry.cue.gain ?? 1) * entry.level, now + Math.max(seconds, 0.02));
   }
 
   isCuePlaying(key: string): boolean {
@@ -310,7 +330,7 @@ export class AudioSystem implements SoundEffects {
   private connect(source: AudioBufferSourceNode, entry: ActiveCue): GainNode[] {
     const ctx = this.ctx as AudioContext;
     const gain = ctx.createGain();
-    gain.gain.value = entry.cue.gain ?? 1;
+    gain.gain.value = (entry.cue.gain ?? 1) * entry.level;
     source.connect(gain);
     if (entry.position) {
       const panner = ctx.createPanner();
@@ -345,7 +365,9 @@ export class AudioSystem implements SoundEffects {
     source.loop = true;
     const nodes = this.connect(source, entry);
     source.start();
+    entry.gain = nodes[0] ?? null;
     entry.stop = () => {
+      entry.gain = null;
       try {
         source.stop();
       } catch {
