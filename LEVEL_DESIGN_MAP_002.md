@@ -353,7 +353,7 @@ Never explain the story directly.
 | ID | Question | Owner |
 |---|---|---|
 | O-1 | ~~Main Entrance: room or vestibule.~~ **Resolved: a real playable room (section 3.1).** | Done |
-| O-2 | ~~Zone E feels forbidden through lighting and sound only.~~ **Resolved, confirmed by owner:** E rooms get the lowest ambient light on the map (one flickering ceiling light per room at most); Morgue and Cold Storage emit a faint cold hum audible from SC2; frost or mist is visible in those two rooms only. | Owner (tone), draft ready |
+| O-2 | ~~Zone E feels forbidden through lighting and sound only.~~ **Resolved, confirmed by owner:** E rooms get the lowest ambient light on the map (one flickering ceiling light per room at most); Morgue and Cold Storage emit a faint cold hum audible from SC11; frost or mist is visible in those two rooms only. | Owner (tone), draft ready |
 | O-3 | ~~Ghost personalities, visibility rules, and movement profiles per ghost.~~ **Resolved: profiles approved (section 6.1a).** | Done |
 | O-8 | ~~The Reflection needs mirrors.~~ **Resolved: three mirror rooms, Staff Locker Room, Doctor Office, Patient Room 01 (section 6.1a).** Exact mirror placement inside each room is part of Phase 2 props. | Done |
 | O-4 | ~~Strength of environmental effects per zone.~~ **Resolved, confirmed by owner:** Zone A light effects, such as a single flicker. Zones B to D medium: flicker, door movement, and equipment activation, at most one event per zone at a time. Zone E strongest: shadows on walls, sounds from nearby rooms, and equipment activation. Total ghost-related environmental events are capped by section 6.2. | Owner (tone), draft ready |
