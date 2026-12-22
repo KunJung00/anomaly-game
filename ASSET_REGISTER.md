@@ -10,7 +10,7 @@ All six packs were downloaded from itch.io on 2026-12-21. The original archives 
 
 | Pack | Author | Link | Licence | Used for |
 |---|---|---|---|---|
-| Horror SFX Volume 1 (free pack) | ObsydianX | https://obsydianx.itch.io/horror-sfx-volume-1 | **CC BY 4.0** (README in the download). **Credit required**: title, author, link, licence and the note that the sounds were changed (done on the Credits screen). | AMB11, AMB13, SCR07, SCR08, SCR09 |
+| Horror SFX Volume 1 (free pack) | ObsydianX | https://obsydianx.itch.io/horror-sfx-volume-1 | **CC BY 4.0** (README in the download). **Credit required**: title, author, link, licence and the note that the sounds were changed (done on the Credits screen). | AMB11, AMB13, SCR07, SCR08 |
 | Dark Tunnel Ambience | BROOT | https://brooto.itch.io/tunnel-ambience | CC0 1.0, no attribution required | SND001, AMB06 |
 | Horror Sound Pack | Phlegmlee | https://phlegmlee.itch.io/horror-sound-pack | CC0 1.0 (store page; "No generative AI was used") | AMB05, HSP01 |
 | 40 FREE PSX Crunchy Footsteps | Hazard Pay | https://hazardpay.itch.io/40-free-psx-crunchy-footsteps | Royalty free, commercial use allowed, no credit required; **do not resell the sounds** (store page, no licence file in the download) | SND003 |
@@ -33,10 +33,65 @@ A recording replaces the procedural sound with the same id once it has loaded an
 | AMB13 | Ghost sting | ghost_sting.mp3 (2.6 s) | horror_01_stinger_synth_1_01 |
 | SCR07 | Low stinger (jump scare) | scare_low_stinger.mp3 (1.0 s) | horror_01_stinger_drum_1_01 |
 | SCR08 | Close stinger (jump scare) | scare_close_stinger.mp3 (0.8 s) | horror_01_stinger_violin_01 |
-| SCR09 | Impact (jump scare) | scare_impact.mp3 (1.2 s) | horror_01_stinger_impact_01 |
+| SCR09 | Impact (jump scare) | scare_impact.mp3 (1.2 s) | Pixabay "sudden scary impact" by universfield (see below) |
 | HSP01 | new: MAP_002 ambience bed (loop, gain 0.3, `src/audio/HospitalAudio.ts`) | hospital_ambience.mp3 (111 s) | "Less Dark Ambient - Loopable" |
 
 Scare recordings keep the scare rules: at most 1.2 s, attack of at least 20 ms, peak about 1.0.
+
+### Big Sound Bank recordings
+
+Joseph Sardin, https://bigsoundbank.com, licence page: CC0-like (CC0 1.0 / public domain), commercial use allowed, credit optional (credited anyway). Downloaded by hand on 2026-12-22 (the site keeps robots away from the audio files). The originals stay in `sound-inbox/` (not in the repo); `tools/audio/build_sounds.py` cuts them and lists the source number and time range of every file. Levels are matched to the procedural sounds by measurement; nobody has listened to them in the game yet.
+
+| Id | File |
+|---|---|
+| SND005 | water_drip_loop.wav |
+| SND006 | rail_rumble_loop.wav |
+| SND007 | gate_creak.mp3 |
+| SND009 | door_knock.mp3 |
+| SND010 | water_flow_loop.wav |
+| SND004 | transformer_buzz_loop.wav |
+| AMB01 | train_arrive.mp3 |
+| AMB08 | train_depart.mp3 |
+| AMB07 | door_creak.mp3 |
+| AMB09 | heartbeat_presence.mp3 |
+| AMB10 | ghost_whisper.mp3 |
+| HEV_SLAM | metal_slam.mp3 |
+| HEV_BANG | locker_bang.mp3 |
+| HEV_RING | phone_ring.mp3 |
+| HEV_BEEP | monitor_beep.mp3 |
+| HEV_FLAT | monitor_flatline.mp3 |
+| HEV_GLASS | glass_break.mp3 |
+| HEV_CLATTER | steel_fall.mp3 |
+| HEV_STATIC | radio_static.mp3 |
+| HEV_HISS | steam_burst.mp3 |
+| HBD_A | bed_wind_loop.wav |
+| HBD_B | bed_vent_loop.wav |
+| HBD_COMPRESSOR | compressor_loop.wav |
+| HFX_METAL_GROAN | metal_groan.mp3 |
+| HFX_VENT_WIND | duct_wind.mp3 |
+| HGH_PATIENT | patient_breath.mp3 |
+| HEL_HUM | elevator_hum_loop.wav |
+| HEL_DOOR_OPEN | elevator_door_open.mp3 |
+| HEL_DOOR_CLOSE | elevator_door_close.mp3 |
+| HEL_RESULT | elevator_stop.mp3 |
+| HEL_WHISPER_1 | whisper_1.mp3 |
+| HEL_WHISPER_2 | whisper_2.mp3 |
+| HEL_WHISPER_3 | whisper_3.mp3 |
+
+### SFXMint and Pixabay recordings
+
+Downloaded by hand on 2026-12-22, cut by `tools/audio/build_sounds.py`.
+
+- **SFXMint** (https://sfxmint.com/license): the public library is CC0 1.0. Sounds made with account credits are not CC0; the download came without a LICENSE.txt, so check that this one is a library sound.
+- **Pixabay** (https://pixabay.com/service/license-summary/): Pixabay Content License. Free for use, credit optional, the sounds may not be sold or shared on their own. The source was read from the file names; the individual sound pages were not checked.
+
+| Id | File | Source file |
+|---|---|---|
+| HFT_CONCRETE_1 to 5 | step_concrete_1.mp3 to 5 | sfxmint-footsteps-concrete-98.wav |
+| HEV_SWISH | curtain_yank.mp3 | freesound_community-cortinas-101613.mp3 |
+| HGH_FACELESS | faceless_scream.mp3 | freesound_community-ghost-creature-monster-scream-sfx-201129_0079-38077.mp3 |
+| HGH_REFLECTION | reflection_moan.mp3 | freesound_community-creepy-moan-87456.mp3 |
+| SCR09 (also HEV_CRASH) | scare_impact.mp3 | universfield-sudden-scary-impact-635906.mp3 |
 
 ### Imported models
 

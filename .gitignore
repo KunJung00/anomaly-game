@@ -27,3 +27,5 @@ dist-ssr
 .wrangler
 
 claude.md
+# raw downloaded sounds, processed before shipping
+sound-inbox/

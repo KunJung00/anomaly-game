@@ -129,7 +129,8 @@ export class AudioSystem implements SoundEffects {
     const swapped = new Set<string>();
     for (const def of RECORDED_SOUNDS) {
       const buffer = recordedBuffer(ctx, def.id);
-      if (!buffer || def.id.startsWith('AMB') || def.id.startsWith('SCR')) continue;
+      // only the library sounds live in this map; the other systems ask `recordedBuffer` themselves
+      if (!buffer || !(def.id.startsWith('SND') || def.id.startsWith('HSP'))) continue;
       this.buffers.set(def.id, buffer);
       swapped.add(def.id);
     }

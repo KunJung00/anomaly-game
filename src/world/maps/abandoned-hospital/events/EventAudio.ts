@@ -12,7 +12,7 @@ const SCARE_SOUNDS = new Set(['HEV_STING']);
 
 /**
  * EventAudio — plays the anomaly event sounds at a place in the hospital. Buffers are rendered once per audio context;
- * a recorded file replaces the procedural sound once it has loaded (RECORDED_ALIAS).
+ * a recorded file (its own id, or the one in RECORDED_ALIAS) replaces the procedural sound once it has loaded.
  */
 export class EventAudio {
   private readonly deps: EventAudioDeps;
@@ -32,8 +32,7 @@ export class EventAudio {
       this.buffers.clear();
       this.context = context;
     }
-    const alias = RECORDED_ALIAS[id];
-    let buffer = (alias ? recordedBuffer(context, alias) : null) ?? this.buffers.get(id);
+    let buffer = recordedBuffer(context, RECORDED_ALIAS[id] ?? id) ?? this.buffers.get(id);
     if (!buffer) {
       const samples = renderEventSamples(id, context.sampleRate);
       buffer = context.createBuffer(1, samples.length, context.sampleRate);

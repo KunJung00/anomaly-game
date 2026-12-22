@@ -1,4 +1,5 @@
 import type { DoorState } from '../hospital/elevator/ElevatorDoor';
+import { recordedBuffer } from './RecordedSounds';
 import type { ZoneId } from '../world/maps/abandoned-hospital/HospitalLayout';
 import { NoRepeat, pickStep, StepClock } from './hospital/Footsteps';
 import { farPlace, renderImpulse, REVERB_IDS, reverbAt, surfaceAt, ZONE_IDS, zoneWeightsAt } from './hospital/HospitalAcoustics';
@@ -492,6 +493,9 @@ export class HospitalSoundscape {
   }
 
   private bufferOf(ctx: AudioContext, id: string): AudioBuffer | null {
+    // a recording (see RecordedSounds) wins over the procedural sound once it has loaded
+    const recorded = recordedBuffer(ctx, id);
+    if (recorded) return recorded;
     const ready = this.buffers.get(id);
     if (ready) return ready;
     const def = HOSPITAL_SOUND_BY_ID.get(id);

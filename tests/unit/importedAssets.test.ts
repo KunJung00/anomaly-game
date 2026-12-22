@@ -2,10 +2,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_SOUNDS } from '../../src/ambient/AmbientSounds';
 import { HOSPITAL_AMBIENCE } from '../../src/audio/HospitalAudio';
+import { HOSPITAL_SOUNDS } from '../../src/audio/hospital/HospitalSounds';
 import { loadRecordedSounds, recordedBuffer, RECORDED_SOUNDS } from '../../src/audio/RecordedSounds';
 import { SOUND_LIBRARY } from '../../src/audio/SoundLibrary';
 import { SCARE_SOUNDS } from '../../src/jumpscare/ScareSounds';
 import { ASSET_CREDITS } from '../../src/ui/AssetCredits';
+import { EVENT_SOUNDS } from '../../src/world/maps/abandoned-hospital/events/EventSounds';
 import { modelScale, PROP_MODELS } from '../../src/world/maps/abandoned-hospital/HospitalPropModels';
 import { FOOTPRINTS } from '../../src/world/maps/abandoned-hospital/HospitalProps';
 import type { PropKind } from '../../src/world/maps/abandoned-hospital/HospitalProps';
@@ -18,6 +20,9 @@ const PACK_TITLES: Record<string, string> = {
   'horror-sound-pack': 'Horror Sound Pack',
   'psx-footsteps': '40 Free PSX Crunchy Footsteps',
   'horror-sfx-vol1': 'Horror SFX Volume 1',
+  'big-sound-bank': 'Big Sound Bank',
+  sfxmint: 'SFXMint',
+  pixabay: 'Pixabay Sound Effects',
 };
 
 describe('recorded sounds', () => {
@@ -28,7 +33,7 @@ describe('recorded sounds', () => {
   });
 
   it('replaces only sounds that exist (HSP01 is the one new id) and each id once', () => {
-    const known = new Set([...SOUND_LIBRARY, ...AMBIENT_SOUNDS, ...SCARE_SOUNDS].map((s) => s.id));
+    const known = new Set([...SOUND_LIBRARY, ...AMBIENT_SOUNDS, ...SCARE_SOUNDS, ...EVENT_SOUNDS, ...HOSPITAL_SOUNDS].map((s) => s.id));
     for (const d of RECORDED_SOUNDS) if (d.id !== 'HSP01') expect(known.has(d.id), d.id).toBe(true);
     expect(new Set(RECORDED_SOUNDS.map((d) => d.id)).size).toBe(RECORDED_SOUNDS.length);
   });
